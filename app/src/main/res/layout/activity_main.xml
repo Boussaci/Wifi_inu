@@ -133,4 +133,13 @@
             android:text="Choisis une action ci-dessus." />
     </ScrollView>
 
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center"
+        android:text="Cette application a été créée par Boussaci"
+        android:textColor="?android:attr/textColorSecondary"
+        android:textSize="12sp" />
+
 </LinearLayout>
