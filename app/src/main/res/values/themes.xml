@@ -1,4 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.AppWifi" parent="Theme.AppCompat.DayNight.DarkActionBar" />
+    <style name="Theme.AppWifi" parent="Theme.AppCompat">
+        <item name="colorPrimary">@color/gold_primary</item>
+        <item name="colorPrimaryDark">@color/gold_dark</item>
+        <item name="colorAccent">@color/gold_light</item>
+        <item name="colorButtonNormal">@color/gold_surface</item>
+        <item name="android:windowBackground">@color/gold_background</item>
+        <item name="android:textColorPrimary">@color/gold_light</item>
+        <item name="android:textColorSecondary">@color/gold_primary</item>
+        <item name="android:colorBackground">@color/gold_background</item>
+        <item name="android:statusBarColor">@color/gold_background</item>
+        <item name="android:navigationBarColor">@color/gold_background</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
 </resources>
