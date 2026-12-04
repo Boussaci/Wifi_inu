@@ -35,6 +35,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var output: TextView
     private var bandFilter: String? = null
     private lateinit var signalChart: SignalChartView
+    private lateinit var equalizer: EqualizerView
     private val prefs by lazy { getSharedPreferences("settings", MODE_PRIVATE) }
     private lateinit var progress: View
     private lateinit var statusText: TextView
@@ -63,9 +64,27 @@ class MainActivity : AppCompatActivity() {
         if (::signalChart.isInitialized) signalChart.visibility = View.GONE
     }
 
+    // Fond rouge qui clignote pendant un test (thème hacker)
+    private val flicker by lazy {
+        ValueAnimator.ofArgb(Color.BLACK, Color.parseColor("#2A0006")).apply {
+            duration = 600
+            repeatMode = ValueAnimator.REVERSE
+            repeatCount = ValueAnimator.INFINITE
+            addUpdateListener { window.decorView.setBackgroundColor(it.animatedValue as Int) }
+        }
+    }
+
     private fun setBusy(busy: Boolean) {
         stopSignal()
-        progress.visibility = if (busy) View.VISIBLE else View.GONE
+        val hacker = themeIndex() == 2
+        progress.visibility = if (busy && !hacker) View.VISIBLE else View.GONE
+        equalizer.visibility = if (busy && hacker) View.VISIBLE else View.GONE
+        if (busy && hacker) {
+            flicker.start()
+        } else if (flicker.isRunning) {
+            flicker.cancel()
+            window.decorView.setBackgroundColor(Color.BLACK)
+        }
         statusText.visibility = if (busy) View.VISIBLE else View.GONE
         handler.removeCallbacks(dotsRunnable)
         if (busy) {
@@ -111,6 +130,7 @@ class MainActivity : AppCompatActivity() {
         output = findViewById(R.id.outputText)
         progress = findViewById(R.id.progressBar)
         signalChart = findViewById(R.id.signalChart)
+        equalizer = findViewById(R.id.equalizer)
         val accent = when (themeIndex()) {
             1 -> Pair(Color.parseColor("#FF4D8D"), Color.parseColor("#7DF9FF"))
             2 -> Pair(Color.parseColor("#FF2E4D"), Color.parseColor("#FF8A95"))
@@ -118,6 +138,7 @@ class MainActivity : AppCompatActivity() {
         }
         signalChart.setColor(accent.second)
         (progress as Wifi3DView).setColors(accent.first, accent.second)
+        equalizer.barColor = accent.first
         statusText = findViewById(R.id.statusText)
 
         findViewById<Button>(R.id.btnNetworks).setOnClickListener { withPermissions { startScan() } }
