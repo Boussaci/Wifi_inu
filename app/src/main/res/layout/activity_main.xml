@@ -29,6 +29,12 @@
         android:layout_height="wrap_content"
         android:text="Test jeux, vidéo et streaming" />
 
+    <Button
+        android:id="@+id/btnNetType"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Type de réseau (Wi-Fi 6 / 5G)" />
+
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"

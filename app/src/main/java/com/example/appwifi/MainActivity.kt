@@ -6,11 +6,13 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.net.wifi.ScanResult
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.telephony.TelephonyManager
 import android.widget.Button
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
@@ -54,6 +56,9 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnSpeed).setOnClickListener { runSpeedTest() }
         findViewById<Button>(R.id.btnDevices).setOnClickListener { withPermissions { showConnectedDevices() } }
         findViewById<Button>(R.id.btnQuality).setOnClickListener { runQualityTest() }
+        findViewById<Button>(R.id.btnNetType).setOnClickListener {
+            withPermissions(listOf(Manifest.permission.READ_PHONE_STATE)) { showNetworkType() }
+        }
     }
 
     override fun onStart() {
@@ -83,15 +88,16 @@ class MainActivity : AppCompatActivity() {
         return list.toTypedArray()
     }
 
-    private fun withPermissions(action: () -> Unit) {
-        val granted = requiredPermissions().all {
+    private fun withPermissions(extra: List<String> = emptyList(), action: () -> Unit) {
+        val needed = requiredPermissions() + extra
+        val granted = needed.all {
             ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
         }
         if (granted) {
             action()
         } else {
             pendingAction = action
-            permissionLauncher.launch(requiredPermissions())
+            permissionLauncher.launch(needed.toTypedArray())
         }
     }
 
@@ -208,6 +214,50 @@ class MainActivity : AppCompatActivity() {
             }
             handler.post { output.text = result }
         }.start()
+    }
+
+    // 5. Type de réseau : Wi-Fi 6 ou 5G
+    @Suppress("DEPRECATION")
+    private fun showNetworkType() {
+        val info = wifiManager.connectionInfo
+        val sb = StringBuilder("Type de réseau\n\n")
+        if (wifiManager.isWifiEnabled && info != null && info.networkId != -1) {
+            val standard = if (Build.VERSION.SDK_INT >= 30) {
+                when (info.wifiStandard) {
+                    ScanResult.WIFI_STANDARD_11AX -> "Wi-Fi 6 (802.11ax)"
+                    ScanResult.WIFI_STANDARD_11AC -> "Wi-Fi 5 (802.11ac)"
+                    ScanResult.WIFI_STANDARD_11N -> "Wi-Fi 4 (802.11n)"
+                    ScanResult.WIFI_STANDARD_LEGACY -> "Ancien Wi-Fi (802.11a/b/g)"
+                    else -> "Standard inconnu"
+                }
+            } else {
+                "Standard inconnu (Android 11 ou plus requis)"
+            }
+            sb.append("Wi-Fi : $standard\nBande : ${bandOf(info.frequency)}\n\n")
+        } else {
+            sb.append("Wi-Fi : non connecté\n\n")
+        }
+        val tm = getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
+        val cellular = try {
+            cellularName(tm.dataNetworkType)
+        } catch (_: SecurityException) {
+            "autorisation refusée"
+        }
+        sb.append("Données mobiles : $cellular")
+        output.text = sb.toString()
+    }
+
+    private fun cellularName(type: Int): String = when (type) {
+        TelephonyManager.NETWORK_TYPE_NR -> "5G"
+        TelephonyManager.NETWORK_TYPE_LTE -> "4G (LTE)"
+        TelephonyManager.NETWORK_TYPE_HSPAP,
+        TelephonyManager.NETWORK_TYPE_HSDPA,
+        TelephonyManager.NETWORK_TYPE_HSUPA,
+        TelephonyManager.NETWORK_TYPE_UMTS -> "3G"
+        TelephonyManager.NETWORK_TYPE_EDGE,
+        TelephonyManager.NETWORK_TYPE_GPRS -> "2G"
+        TelephonyManager.NETWORK_TYPE_UNKNOWN -> "aucune connexion mobile"
+        else -> "autre"
     }
 
     // 3. Appareils connectés au wifi
