@@ -22,6 +22,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import java.io.File
 import java.net.HttpURLConnection
+import java.net.InetAddress
 import java.net.URL
 
 class MainActivity : AppCompatActivity() {
@@ -294,26 +295,39 @@ class MainActivity : AppCompatActivity() {
         val info = wifiManager.connectionInfo
         val ssid = info?.ssid?.replace("\"", "") ?: "inconnu"
         val myIp = intToIp(info?.ipAddress ?: 0)
-
-        val devices = try {
-            File("/proc/net/arp").readLines()
-                .drop(1)
-                .map { it.trim().split(Regex("\\s+")) }
-                .filter { it.size >= 4 && it[2] != "0x0" && it[3] != "00:00:00:00:00:00" }
-        } catch (e: Exception) {
-            emptyList()
-        }
-
-        val sb = StringBuilder("Wifi connecté : $ssid\nVotre adresse IP : $myIp\n\n")
-        if (devices.isEmpty()) {
-            sb.append("Aucun appareil détecté.\n(Android 10 et plus limite souvent cette liste.)")
-        } else {
-            sb.append("Appareils connectés (${devices.size})\n\n")
-            for (d in devices) {
-                sb.append("IP : ${d[0]}\nMAC : ${d[3]}\n\n")
+        setBusy(true)
+        output.text = "Recherche des appareils..."
+        Thread {
+            val devices = try {
+                File("/proc/net/arp").readLines()
+                    .drop(1)
+                    .map { it.trim().split(Regex("\\s+")) }
+                    .filter { it.size >= 4 && it[2] != "0x0" && it[3] != "00:00:00:00:00:00" }
+            } catch (e: Exception) {
+                emptyList()
             }
-        }
-        output.text = sb.toString()
+
+            val sb = StringBuilder("Wifi connecté : $ssid\nVotre adresse IP : $myIp\n\n")
+            if (devices.isEmpty()) {
+                sb.append("Aucun appareil détecté.\n(Android 10 et plus limite souvent cette liste.)")
+            } else {
+                sb.append("Appareils connectés (${devices.size})\n\n")
+                for (d in devices) {
+                    val ip = d[0]
+                    val mac = d[3]
+                    val host = try {
+                        InetAddress.getByName(ip).canonicalHostName.takeIf { it != ip }
+                    } catch (_: Exception) {
+                        null
+                    }
+                    sb.append("Type : ${DeviceGuesser.guessType(host, mac)}\n")
+                    sb.append("IP : $ip\nMAC : $mac\n")
+                    if (host != null) sb.append("Nom : $host\n")
+                    sb.append("\n")
+                }
+            }
+            handler.post { setBusy(false); output.text = sb.toString() }
+        }.start()
     }
 
     private fun intToIp(ip: Int): String {
