@@ -31,6 +31,8 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var wifiManager: WifiManager
     private lateinit var output: TextView
+    private var bandFilter: String? = null
+    private lateinit var signalChart: SignalChartView
     private val prefs by lazy { getSharedPreferences("settings", MODE_PRIVATE) }
     private lateinit var progress: View
     private lateinit var statusText: TextView
@@ -43,7 +45,13 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun stopSignal() {
+        handler.removeCallbacks(signalTick)
+        if (::signalChart.isInitialized) signalChart.visibility = View.GONE
+    }
+
     private fun setBusy(busy: Boolean) {
+        stopSignal()
         progress.visibility = if (busy) View.VISIBLE else View.GONE
         statusText.visibility = if (busy) View.VISIBLE else View.GONE
         handler.removeCallbacks(dotsRunnable)
@@ -79,7 +87,9 @@ class MainActivity : AppCompatActivity() {
         wifiManager = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
         output = findViewById(R.id.outputText)
         progress = findViewById(R.id.progressBar)
+        signalChart = findViewById(R.id.signalChart)
         val colorful = prefs.getBoolean("colorful", false)
+        signalChart.setColor(if (colorful) Color.parseColor("#FF4D8D") else Color.parseColor("#D4AF37"))
         (progress as Wifi3DView).setColors(
             if (colorful) Color.parseColor("#FF4D8D") else Color.parseColor("#F5D76E"),
             if (colorful) Color.parseColor("#7DF9FF") else Color.parseColor("#D4AF37")
@@ -90,6 +100,10 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnSpeed).setOnClickListener { runSpeedTest() }
         findViewById<Button>(R.id.btnDevices).setOnClickListener { withPermissions { showConnectedDevices() } }
         findViewById<Button>(R.id.btnQuality).setOnClickListener { runQualityTest() }
+        findViewById<Button>(R.id.btnFilterAll).setOnClickListener { bandFilter = null; showNetworks() }
+        findViewById<Button>(R.id.btnFilter24).setOnClickListener { bandFilter = "2,4 GHz"; showNetworks() }
+        findViewById<Button>(R.id.btnFilter5).setOnClickListener { bandFilter = "5 GHz"; showNetworks() }
+        findViewById<Button>(R.id.btnSignal).setOnClickListener { toggleSignal() }
         findViewById<Button>(R.id.btnTheme).setOnClickListener {
             prefs.edit().putBoolean("colorful", !prefs.getBoolean("colorful", false)).apply()
             recreate()
@@ -111,6 +125,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStop() {
         super.onStop()
+        stopSignal()
         try {
             unregisterReceiver(scanReceiver)
         } catch (_: IllegalArgumentException) {
@@ -159,23 +174,37 @@ class MainActivity : AppCompatActivity() {
         else -> "2,4 GHz"
     }
 
+    private fun channelOf(frequency: Int): Int = when {
+        frequency in 2412..2484 -> if (frequency == 2484) 14 else (frequency - 2407) / 5
+        frequency in 5150..5895 -> (frequency - 5000) / 5
+        frequency in 5925..7125 -> (frequency - 5950) / 5
+        else -> 0
+    }
+
     @Suppress("DEPRECATION")
     private fun showNetworks() {
         setBusy(false)
-        val results = wifiManager.scanResults.sortedByDescending { it.level }
-        if (results.isEmpty()) {
-            output.text = "Aucun réseau trouvé."
+        val all = wifiManager.scanResults
+        if (all.isEmpty()) {
+            output.text = "Aucun réseau trouvé. Lance d'abord « Réseaux wifi disponibles »."
             return
         }
-        val groups = results.groupBy { bandOf(it.frequency) }
-        val sb = StringBuilder("Réseaux wifi disponibles (${results.size})\n")
+        val results = all
+            .filter { bandFilter == null || bandOf(it.frequency) == bandFilter }
+            .sortedByDescending { it.level }
+        val congestion = all.groupingBy { channelOf(it.frequency) }.eachCount()
+        val sb = StringBuilder("Réseaux wifi (${results.size})${bandFilter?.let { " - bande $it" } ?: ""}\n")
         for (band in listOf("6 GHz", "5 GHz", "2,4 GHz")) {
-            val list = groups[band] ?: continue
+            val list = results.filter { bandOf(it.frequency) == band }
+            if (list.isEmpty()) continue
             sb.append("\n=== Bande $band (${list.size}) ===\n\n")
             for (r in list) {
                 val name = if (r.SSID.isNullOrEmpty()) "(réseau masqué)" else r.SSID
                 val percent = (2 * (r.level + 100)).coerceIn(0, 100)
-                sb.append("$name\n   Force : $percent %  (${r.level} dBm)\n\n")
+                val channel = channelOf(r.frequency)
+                val others = (congestion[channel] ?: 1) - 1
+                sb.append("$name\n   Canal $channel  •  Force : $percent %  (${r.level} dBm)\n")
+                sb.append("   Autres réseaux sur ce canal : $others\n\n")
             }
         }
         output.text = sb.toString()
@@ -202,7 +231,11 @@ class MainActivity : AppCompatActivity() {
         Thread {
             val sb = StringBuilder("Test de vitesse (téléchargement) sur la bande $band\n\n")
             val speeds = mutableListOf<Double>()
-            for ((name, url) in SpeedTestServers.servers) {
+            val ordered = SpeedTestServers.servers
+                .map { it to (NetworkQualityTest.ping(it.second) ?: Long.MAX_VALUE) }
+                .sortedBy { it.second }
+                .map { it.first }
+            for ((name, url) in ordered) {
                 val line = try {
                     val mbps = measure(url)
                     speeds.add(mbps)
@@ -251,6 +284,35 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // Signal en direct
+    private val signalTick = object : Runnable {
+        override fun run() {
+            val info = wifiManager.connectionInfo
+            if (info != null && info.rssi > -127) {
+                signalChart.addValue(info.rssi)
+                output.text = "Signal en direct\n\nForce : ${info.rssi} dBm\n" +
+                    "Qualité : ${(2 * (info.rssi + 100)).coerceIn(0, 100)} %\n\n" +
+                    "Appuie à nouveau sur « Signal en direct » pour arrêter."
+            }
+            handler.postDelayed(this, 1000)
+        }
+    }
+
+    private fun toggleSignal() {
+        if (signalChart.visibility == View.VISIBLE) {
+            stopSignal()
+            output.text = "Mesure du signal arrêtée."
+            return
+        }
+        if (!wifiManager.isWifiEnabled) {
+            output.text = "Active le wifi pour mesurer le signal."
+            return
+        }
+        setBusy(false)
+        signalChart.visibility = View.VISIBLE
+        handler.post(signalTick)
+    }
+
     // 4. Test jeux, vidéo et streaming
     private fun runQualityTest() {
         if (currentBand() == null) {
@@ -284,7 +346,13 @@ class MainActivity : AppCompatActivity() {
             } else {
                 "Standard inconnu (Android 11 ou plus requis)"
             }
-            sb.append("Wi-Fi : $standard\nBande : ${bandOf(info.frequency)}\n\n")
+            sb.append("Wi-Fi : $standard\nBande : ${bandOf(info.frequency)}\n")
+            val current = wifiManager.scanResults.firstOrNull { it.BSSID == info.bssid }
+            if (current != null) {
+                sb.append("Canal : ${channelOf(current.frequency)}\n")
+                sb.append("Largeur de canal : ${widthName(current.channelWidth)}\n")
+            }
+            sb.append("Signal : ${info.rssi} dBm\n\n")
         } else {
             sb.append("Wi-Fi : non connecté\n\n")
         }
@@ -296,6 +364,15 @@ class MainActivity : AppCompatActivity() {
         }
         sb.append("Données mobiles : $cellular")
         output.text = sb.toString()
+    }
+
+    private fun widthName(width: Int): String = when (width) {
+        ScanResult.CHANNEL_WIDTH_20MHZ -> "20 MHz"
+        ScanResult.CHANNEL_WIDTH_40MHZ -> "40 MHz"
+        ScanResult.CHANNEL_WIDTH_80MHZ -> "80 MHz"
+        ScanResult.CHANNEL_WIDTH_160MHZ -> "160 MHz"
+        ScanResult.CHANNEL_WIDTH_80MHZ_PLUS_MHZ -> "80+80 MHz"
+        else -> "inconnue"
     }
 
     private fun cellularName(type: Int): String = when (type) {
