@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "com.example.appwifi"
+    namespace = "com.boussaci.appwifi"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.example.appwifi"
+        applicationId = "com.boussaci.appwifi"
         minSdk = 26
         targetSdk = 34
         versionCode = 1

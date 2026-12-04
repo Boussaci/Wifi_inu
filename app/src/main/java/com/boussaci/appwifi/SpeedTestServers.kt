@@ -1,4 +1,4 @@
-package com.example.appwifi
+package com.boussaci.appwifi
 
 /**
  * Serveurs de test de vitesse (téléchargement). Chaque URL doit renvoyer un fichier en HTTPS.

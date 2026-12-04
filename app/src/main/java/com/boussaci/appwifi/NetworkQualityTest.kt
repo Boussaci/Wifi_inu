@@ -1,4 +1,4 @@
-package com.example.appwifi
+package com.boussaci.appwifi
 
 import java.net.HttpURLConnection
 import java.net.URL

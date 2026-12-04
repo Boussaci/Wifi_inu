@@ -1,4 +1,4 @@
-package com.example.appwifi
+package com.boussaci.appwifi
 
 /**
  * Devine le type d'un appareil à partir de son nom réseau et de son adresse MAC.

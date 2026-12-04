@@ -1,4 +1,4 @@
-package com.example.appwifi
+package com.boussaci.appwifi
 
 import android.Manifest
 import android.content.BroadcastReceiver
