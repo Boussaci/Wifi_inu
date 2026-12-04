@@ -18,6 +18,7 @@ import android.view.View
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import java.io.File
@@ -122,7 +123,12 @@ class MainActivity : AppCompatActivity() {
             action()
         } else {
             pendingAction = action
-            permissionLauncher.launch(needed.toTypedArray())
+            AlertDialog.Builder(this)
+                .setTitle("Autorisation nécessaire")
+                .setMessage("Android demande la localisation pour lire les réseaux wifi à proximité. Aucune position n'est enregistrée ni envoyée.")
+                .setPositiveButton("Continuer") { _, _ -> permissionLauncher.launch(needed.toTypedArray()) }
+                .setNegativeButton("Annuler") { _, _ -> pendingAction = null }
+                .show()
         }
     }
 
@@ -235,6 +241,10 @@ class MainActivity : AppCompatActivity() {
 
     // 4. Test jeux, vidéo et streaming
     private fun runQualityTest() {
+        if (currentBand() == null) {
+            output.text = "Connecte-toi d'abord au wifi pour lancer ce test."
+            return
+        }
         setBusy(true)
         output.text = "Test de qualité en cours..."
         Thread {
