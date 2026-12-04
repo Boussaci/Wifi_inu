@@ -9,37 +9,31 @@
         android:id="@+id/btnNetworks"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Réseaux wifi disponibles" />
+        android:text="@string/btn_networks" />
 
     <Button
         android:id="@+id/btnSpeed"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Tester la vitesse" />
+        android:text="@string/btn_speed" />
 
     <Button
         android:id="@+id/btnDevices"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Appareils connectés" />
+        android:text="@string/btn_devices" />
 
     <Button
         android:id="@+id/btnQuality"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Test jeux, vidéo et streaming" />
+        android:text="@string/btn_quality" />
 
     <Button
         android:id="@+id/btnNetType"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Type de réseau (Wi-Fi 6 / 5G)" />
-
-    <Button
-        android:id="@+id/btnTheme"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="Changer de thème (doré / coloré / hacker / matrix)" />
+        android:text="@string/btn_net_type" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -52,34 +46,79 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Tous" />
+            android:text="@string/btn_filter_all" />
 
         <Button
             android:id="@+id/btnFilter24"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="2,4 GHz" />
+            android:text="@string/btn_filter_24" />
 
         <Button
             android:id="@+id/btnFilter5"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="5 GHz" />
+            android:text="@string/btn_filter_5" />
     </LinearLayout>
 
     <Button
         android:id="@+id/btnSignal"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Signal en direct" />
+        android:text="@string/btn_signal" />
 
-    <com.boussaci.appwifi.SignalChartView
-        android:id="@+id/signalChart"
+    <Button
+        android:id="@+id/btnHistory"
         android:layout_width="match_parent"
-        android:layout_height="120dp"
+        android:layout_height="wrap_content"
+        android:text="@string/btn_history" />
+
+    <Button
+        android:id="@+id/btnClearHistory"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/btn_clear_history" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/btnTheme"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/btn_theme" />
+
+        <Button
+            android:id="@+id/btnLanguage"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/btn_language" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/statusText"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="8dp"
+        android:text="@string/status_testing"
+        android:textColor="?android:attr/textColorPrimary"
+        android:textSize="16sp"
+        android:visibility="gone" />
+
+    <com.boussaci.appwifi.Wifi3DView
+        android:id="@+id/progressBar"
+        android:layout_width="140dp"
+        android:layout_height="140dp"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="12dp"
         android:visibility="gone" />
 
     <com.boussaci.appwifi.EqualizerView
@@ -90,33 +129,11 @@
         android:layout_marginTop="12dp"
         android:visibility="gone" />
 
-    <Button
-        android:id="@+id/btnHistory"
+    <com.boussaci.appwifi.SignalChartView
+        android:id="@+id/signalChart"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="Historique des tests" />
-
-    <Button
-        android:id="@+id/btnClearHistory"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="Effacer l'historique" />
-
-    <com.boussaci.appwifi.Wifi3DView
-        android:id="@+id/progressBar"
-        android:layout_width="140dp"
-        android:layout_height="140dp"
-        android:layout_gravity="center_horizontal"
-        android:layout_marginTop="12dp"
-        android:visibility="gone" />
-
-    <TextView
-        android:id="@+id/statusText"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center_horizontal"
-        android:textColor="?android:attr/textColorPrimary"
-        android:textSize="16sp"
+        android:layout_height="120dp"
+        android:layout_marginTop="8dp"
         android:visibility="gone" />
 
     <ScrollView
@@ -130,7 +147,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:textSize="16sp"
-            android:text="Choisis une action ci-dessus." />
+            android:text="@string/initial_hint" />
     </ScrollView>
 
     <TextView
@@ -138,7 +155,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
         android:gravity="center"
-        android:text="Cette application a été créée par Boussaci"
+        android:text="@string/footer_credit"
         android:textColor="?android:attr/textColorSecondary"
         android:textSize="12sp" />
 

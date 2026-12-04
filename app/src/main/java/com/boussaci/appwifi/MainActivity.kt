@@ -23,12 +23,12 @@ import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
+import androidx.core.os.LocaleListCompat
 import org.json.JSONObject
-import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
-import java.net.InetAddress
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -63,16 +63,16 @@ class MainActivity : AppCompatActivity() {
             if (result.values.all { it }) {
                 pendingAction?.invoke()
             } else {
-                show("Permission refusée. L'application a besoin de la localisation pour lire les réseaux wifi.")
+                show(getString(R.string.permission_denied))
             }
             pendingAction = null
         }
 
-    // Points qui défilent pendant « Test en cours »
+    // Points qui défilent pendant le test
     private val dotsRunnable = object : Runnable {
         override fun run() {
             dots = (dots + 1) % 4
-            statusText.text = "Test en cours" + ".".repeat(dots)
+            statusText.text = getString(R.string.status_testing) + ".".repeat(dots)
             handler.postDelayed(this, 400)
         }
     }
@@ -102,9 +102,10 @@ class MainActivity : AppCompatActivity() {
             val info = wifiManager.connectionInfo
             if (info != null && info.rssi > -127) {
                 signalChart.addValue(info.rssi)
-                output.text = "Signal en direct\n\nForce : ${info.rssi} dBm\n" +
-                    "Qualité : ${WifiMath.signalPercent(info.rssi)} %\n\n" +
-                    "Appuie à nouveau sur « Signal en direct » pour arrêter."
+                output.text = getString(R.string.signal_title) + "\n\n" +
+                    getString(R.string.signal_force, info.rssi) + "\n" +
+                    getString(R.string.signal_quality, WifiMath.signalPercent(info.rssi)) + "\n\n" +
+                    getString(R.string.signal_stop_hint, getString(R.string.btn_signal))
             }
             handler.postDelayed(this, 1000)
         }
@@ -127,7 +128,7 @@ class MainActivity : AppCompatActivity() {
             override fun run() {
                 if (!scanned) {
                     scanned = true
-                    output.text = "Scan en cours..."
+                    output.text = getString(R.string.scan_searching)
                     handler.postDelayed(this, 500)
                     return
                 }
@@ -172,12 +173,28 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnHistory).setOnClickListener { showHistory() }
         findViewById<Button>(R.id.btnClearHistory).setOnClickListener {
             history.clear()
-            show("Historique effacé.")
+            show(getString(R.string.history_cleared))
         }
         findViewById<Button>(R.id.btnTheme).setOnClickListener {
             val next = (ThemeHelper.themeIndex(this) + 1) % ThemeHelper.THEME_COUNT
             prefs.edit().putInt("theme", next).apply()
             recreate()
+        }
+        findViewById<Button>(R.id.btnLanguage).setOnClickListener { chooseLanguage() }
+
+        // Demande des autorisations dès l'ouverture de l'application
+        val missing = requiredPermissions().toList().filter {
+            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isNotEmpty()) {
+            AlertDialog.Builder(this)
+                .setTitle(R.string.permission_title)
+                .setMessage(R.string.permission_message)
+                .setPositiveButton(R.string.permission_continue) { _, _ ->
+                    permissionLauncher.launch(missing.toTypedArray())
+                }
+                .setNegativeButton(R.string.permission_cancel, null)
+                .show()
         }
     }
 
@@ -197,12 +214,26 @@ class MainActivity : AppCompatActivity() {
         stopSignal()
         if (progress.visibility == View.VISIBLE || equalizer.visibility == View.VISIBLE) {
             setBusy(false)
-            show("Test interrompu.")
+            show(getString(R.string.interrupted))
         }
         try {
             unregisterReceiver(scanReceiver)
         } catch (_: IllegalArgumentException) {
         }
+    }
+
+    // ---------- Langue ----------
+
+    private fun chooseLanguage() {
+        val labels = arrayOf("Français", "English", "العربية")
+        val tags = arrayOf("fr", "en", "ar")
+        AlertDialog.Builder(this)
+            .setTitle(R.string.language_title)
+            .setItems(labels) { _, which ->
+                // Android recrée l'activité avec la nouvelle langue et la mémorise
+                AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tags[which]))
+            }
+            .show()
     }
 
     private fun accentFor(index: Int): Pair<Int, Int> = when (index) {
@@ -233,10 +264,10 @@ class MainActivity : AppCompatActivity() {
         } else {
             pendingAction = action
             AlertDialog.Builder(this)
-                .setTitle("Autorisation nécessaire")
-                .setMessage("Android demande la localisation pour lire les réseaux wifi à proximité. Aucune position n'est enregistrée ni envoyée.")
-                .setPositiveButton("Continuer") { _, _ -> permissionLauncher.launch(needed.toTypedArray()) }
-                .setNegativeButton("Annuler") { _, _ -> pendingAction = null }
+                .setTitle(R.string.permission_title)
+                .setMessage(R.string.permission_message)
+                .setPositiveButton(R.string.permission_continue) { _, _ -> permissionLauncher.launch(needed.toTypedArray()) }
+                .setNegativeButton(R.string.permission_cancel) { _, _ -> pendingAction = null }
                 .show()
         }
     }
@@ -279,7 +310,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     @Suppress("DEPRECATION")
-    private fun currentSsid(): String = wifiManager.connectionInfo?.ssid?.replace("\"", "") ?: "inconnu"
+    private fun currentSsid(): String = wifiManager.connectionInfo?.ssid?.replace("\"", "") ?: "?"
 
     @Suppress("DEPRECATION")
     private fun currentBand(): String? {
@@ -291,7 +322,7 @@ class MainActivity : AppCompatActivity() {
     @Suppress("DEPRECATION")
     private fun startScan() {
         setBusy(true)
-        show("Recherche des réseaux...")
+        show(getString(R.string.scan_searching))
         if (!wifiManager.startScan()) showNetworks()
     }
 
@@ -300,24 +331,31 @@ class MainActivity : AppCompatActivity() {
         setBusy(false)
         val all = wifiManager.scanResults
         if (all.isEmpty()) {
-            show("Aucun réseau trouvé. Lance d'abord « Réseaux wifi disponibles ».")
+            show(getString(R.string.no_network))
             return
         }
         val results = all
             .filter { bandFilter == null || WifiMath.bandOf(it.frequency) == bandFilter }
             .sortedByDescending { it.level }
         val congestion = all.groupingBy { WifiMath.channelOf(it.frequency) }.eachCount()
-        val sb = StringBuilder("Réseaux wifi (${results.size})${bandFilter?.let { " - bande $it" } ?: ""}\n")
+        val sb = StringBuilder()
+        sb.append(
+            bandFilter?.let { getString(R.string.networks_title_band, results.size, it) }
+                ?: getString(R.string.networks_title, results.size)
+        ).append("\n")
         for (band in listOf("6 GHz", "5 GHz", "2,4 GHz")) {
             val list = results.filter { WifiMath.bandOf(it.frequency) == band }
             if (list.isEmpty()) continue
-            sb.append("\n=== Bande $band (${list.size}) ===\n\n")
+            sb.append("\n=== ").append(getString(R.string.band_header, band, list.size)).append(" ===\n\n")
             for (r in list) {
-                val name = if (r.SSID.isNullOrEmpty()) "(réseau masqué)" else r.SSID
+                val name = if (r.SSID.isNullOrEmpty()) getString(R.string.hidden_network) else r.SSID
                 val channel = WifiMath.channelOf(r.frequency)
                 val others = (congestion[channel] ?: 1) - 1
-                sb.append("$name\n   Canal $channel  •  Force : ${WifiMath.signalPercent(r.level)} %  (${r.level} dBm)\n")
-                sb.append("   Autres réseaux sur ce canal : $others\n\n")
+                sb.append(name).append("\n   ")
+                    .append(getString(R.string.channel_line, channel, WifiMath.signalPercent(r.level), r.level))
+                    .append("\n   ")
+                    .append(getString(R.string.others_on_channel, others))
+                    .append("\n\n")
             }
         }
         show(sb.toString())
@@ -326,39 +364,39 @@ class MainActivity : AppCompatActivity() {
     // 2. Test de vitesse, par serveur le plus proche, avec comparaison des bandes
     private fun runSpeedTest() {
         if (!isWifiConnected()) {
-            show("Connecte-toi d'abord au wifi pour tester la vitesse.")
+            show(getString(R.string.connect_first_speed))
             return
         }
-        val band = currentBand() ?: "inconnue"
+        val band = currentBand() ?: "?"
         val ssid = currentSsid()
         cancelled.set(false)
         setBusy(true)
-        show("Test de vitesse en cours sur la bande $band...")
+        show(getString(R.string.speed_testing_band, band))
         Thread {
             val ordered = SpeedTestServers.servers
                 .map { it to (NetworkQualityTest.ping(it.second) ?: Long.MAX_VALUE) }
                 .sortedBy { it.second }
                 .map { it.first }
-            val sb = StringBuilder("Test de vitesse (téléchargement) sur la bande $band\n\n")
+            val sb = StringBuilder(getString(R.string.speed_title, band)).append("\n\n")
             val speeds = mutableListOf<Double>()
             for ((name, url) in ordered) {
                 if (cancelled.get()) return@Thread
                 if (!isWifiConnected()) {
                     handler.post {
                         setBusy(false)
-                        show("Le wifi s'est déconnecté pendant le test.")
+                        show(getString(R.string.wifi_dropped))
                     }
                     return@Thread
                 }
                 val line = try {
                     val mbps = measure(url)
                     speeds.add(mbps)
-                    String.format("%s : %.1f Mb/s", name, mbps)
+                    getString(R.string.speed_line, name, mbps)
                 } catch (e: Exception) {
-                    "$name : échec (${e.javaClass.simpleName})"
+                    getString(R.string.speed_failed, name, e.javaClass.simpleName)
                 }
                 sb.append(line).append("\n")
-                handler.post { output.text = sb.toString() + "\nTest en cours..." }
+                handler.post { output.text = sb.toString() + "\n" + getString(R.string.status_testing) + "..." }
             }
             if (cancelled.get()) return@Thread
 
@@ -373,15 +411,15 @@ class MainActivity : AppCompatActivity() {
                         .put("ssid", ssid)
                         .put("mbps", avg)
                 )
-                sb.append(String.format("\nMoyenne : %.1f Mb/s (%d serveurs réussis)", avg, speeds.size))
+                sb.append("\n").append(getString(R.string.speed_avg, avg, speeds.size))
             } else {
-                sb.append("\nAucun serveur n'a répondu. Vérifie ta connexion.")
+                sb.append("\n").append(getString(R.string.speed_none))
             }
-            sb.append("\n\n=== Comparaison des bandes ===\n")
+            sb.append("\n\n=== ").append(getString(R.string.compare_title)).append(" ===\n")
             for ((b, v) in bandSpeeds) {
-                sb.append(String.format("%s : %.1f Mb/s\n", b, v))
+                sb.append(getString(R.string.speed_line, b, v)).append("\n")
             }
-            sb.append("\nPour comparer : connecte-toi à ton réseau 2,4 GHz puis à ton réseau 5 GHz, et relance le test.")
+            sb.append("\n").append(getString(R.string.compare_hint))
             handler.post {
                 setBusy(false)
                 show(sb.toString())
@@ -414,22 +452,23 @@ class MainActivity : AppCompatActivity() {
     // 3. Test jeux, vidéo et streaming
     private fun runQualityTest() {
         if (!isWifiConnected()) {
-            show("Connecte-toi d'abord au wifi pour lancer ce test.")
+            show(getString(R.string.connect_first_quality))
             return
         }
         val ssid = currentSsid()
         cancelled.set(false)
         setBusy(true)
-        show("Test de qualité en cours...")
+        show(getString(R.string.quality_testing))
         Thread {
             val result = NetworkQualityTest.run(
+                context = this,
                 shouldStop = { cancelled.get() || !isWifiConnected() },
                 onProgress = { msg -> handler.post { output.text = msg } }
             )
             handler.post {
                 setBusy(false)
                 if (result == null) {
-                    show("Test arrêté (wifi déconnecté ou application fermée).")
+                    show(getString(R.string.quality_stopped))
                     return@post
                 }
                 history.add(
@@ -453,33 +492,36 @@ class MainActivity : AppCompatActivity() {
         val info = wifiManager.connectionInfo
         val ssid = currentSsid()
         val myIp = intToIp(info?.ipAddress ?: 0)
-        if (myIp == "inconnue") {
-            show("Connecte-toi d'abord au wifi.")
+        if (myIp == "?") {
+            show(getString(R.string.connect_first_devices))
             return
         }
         cancelled.set(false)
         setBusy(true)
-        show("Recherche des appareils...")
+        show(getString(R.string.devices_searching))
         Thread {
             val devices = DeviceScanner.scanSubnet(myIp, shouldStop = { cancelled.get() }) { done ->
-                handler.post { output.text = "Recherche des appareils... ($done/254)" }
+                handler.post { output.text = getString(R.string.devices_progress, done) }
             }
             if (cancelled.get()) return@Thread
 
-            val sb = StringBuilder("Wifi connecté : $ssid\nVotre adresse IP : $myIp\n\n")
+            val sb = StringBuilder()
+            sb.append(getString(R.string.devices_wifi, ssid)).append("\n")
+            sb.append(getString(R.string.devices_ip, myIp)).append("\n\n")
             if (devices.isEmpty()) {
-                sb.append("Aucun appareil trouvé sur ce réseau.")
+                sb.append(getString(R.string.devices_none))
             } else {
-                sb.append("Appareils connectés (${devices.size})\n\n")
+                sb.append(getString(R.string.devices_count, devices.size)).append("\n\n")
                 for (d in devices) {
                     val type = when {
-                        d.ip == myIp -> "Cet appareil"
-                        d.ip.endsWith(".1") -> "Box / routeur (probable)"
-                        else -> DeviceGuesser.guessType(d.hostname, d.mac, d.openPorts)
+                        d.ip == myIp -> getString(R.string.device_this)
+                        d.ip.endsWith(".1") -> getString(R.string.device_router)
+                        else -> typeLabel(DeviceGuesser.guessType(d.hostname, d.mac, d.openPorts))
                     }
-                    sb.append("Type : $type\nIP : ${d.ip}\n")
-                    if (d.mac.isNotEmpty()) sb.append("MAC : ${d.mac}\n")
-                    if (d.hostname != null) sb.append("Nom : ${d.hostname}\n")
+                    sb.append(getString(R.string.device_type, type)).append("\n")
+                    sb.append(getString(R.string.device_ip, d.ip)).append("\n")
+                    if (d.mac.isNotEmpty()) sb.append(getString(R.string.device_mac, d.mac)).append("\n")
+                    if (d.hostname != null) sb.append(getString(R.string.device_name, d.hostname)).append("\n")
                     sb.append("\n")
                 }
             }
@@ -490,74 +532,95 @@ class MainActivity : AppCompatActivity() {
         }.start()
     }
 
+    private fun typeLabel(type: DeviceType): String = getString(
+        when (type) {
+            DeviceType.PHONE, DeviceType.PHONE_RANDOM_MAC -> R.string.type_phone
+            DeviceType.COMPUTER -> R.string.type_computer
+            DeviceType.TV -> R.string.type_tv
+            DeviceType.PRINTER -> R.string.type_printer
+            DeviceType.IOT -> R.string.type_iot
+            DeviceType.TV_CAST -> R.string.type_tv_cast
+            DeviceType.IPHONE -> R.string.type_iphone
+            DeviceType.PRINTER_PROBABLE -> R.string.type_printer_probable
+            DeviceType.WINDOWS -> R.string.type_windows
+            DeviceType.SERVER -> R.string.type_server
+            DeviceType.UNKNOWN -> R.string.type_unknown
+        }
+    )
+
     // 5. Type de réseau : Wi-Fi 6 ou 5G
     @Suppress("DEPRECATION")
     private fun showNetworkType() {
         val info = wifiManager.connectionInfo
-        val sb = StringBuilder("Type de réseau\n\n")
+        val sb = StringBuilder(getString(R.string.net_type_title)).append("\n\n")
         if (isWifiConnected()) {
             val standard = if (Build.VERSION.SDK_INT >= 30) {
                 when (info.wifiStandard) {
-                    ScanResult.WIFI_STANDARD_11AX -> "Wi-Fi 6 (802.11ax)"
-                    ScanResult.WIFI_STANDARD_11AC -> "Wi-Fi 5 (802.11ac)"
-                    ScanResult.WIFI_STANDARD_11N -> "Wi-Fi 4 (802.11n)"
-                    ScanResult.WIFI_STANDARD_LEGACY -> "Ancien Wi-Fi (802.11a/b/g)"
-                    else -> "Standard inconnu"
+                    ScanResult.WIFI_STANDARD_11AX -> getString(R.string.standard_wifi6)
+                    ScanResult.WIFI_STANDARD_11AC -> getString(R.string.standard_wifi5)
+                    ScanResult.WIFI_STANDARD_11N -> getString(R.string.standard_wifi4)
+                    ScanResult.WIFI_STANDARD_LEGACY -> getString(R.string.standard_legacy)
+                    else -> getString(R.string.standard_unknown)
                 }
             } else {
-                "Standard inconnu (Android 11 ou plus requis)"
+                getString(R.string.standard_old_android)
             }
-            sb.append("Wi-Fi : $standard\nBande : ${WifiMath.bandOf(info.frequency)}\n")
+            sb.append(getString(R.string.wifi_line, standard)).append("\n")
+            sb.append(getString(R.string.band_line, WifiMath.bandOf(info.frequency))).append("\n")
             val current = wifiManager.scanResults.firstOrNull { it.BSSID == info.bssid }
             if (current != null) {
-                sb.append("Canal : ${WifiMath.channelOf(current.frequency)}\n")
-                sb.append("Largeur de canal : ${widthName(current.channelWidth)}\n")
+                sb.append(getString(R.string.channel_info, WifiMath.channelOf(current.frequency))).append("\n")
+                sb.append(getString(R.string.width_line, widthName(current.channelWidth))).append("\n")
             }
-            sb.append("Signal : ${info.rssi} dBm\n\n")
+            sb.append(getString(R.string.signal_info, info.rssi)).append("\n\n")
         } else {
-            sb.append("Wi-Fi : non connecté\n\n")
+            sb.append(getString(R.string.wifi_not_connected)).append("\n\n")
         }
         val tm = getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
         val cellular = try {
             cellularName(tm.dataNetworkType)
         } catch (_: SecurityException) {
-            "autorisation refusée"
+            getString(R.string.cell_denied)
         }
-        sb.append("Données mobiles : $cellular")
+        sb.append(getString(R.string.cell_data, cellular))
         show(sb.toString())
     }
 
-    private fun widthName(width: Int): String = when (width) {
-        ScanResult.CHANNEL_WIDTH_20MHZ -> "20 MHz"
-        ScanResult.CHANNEL_WIDTH_40MHZ -> "40 MHz"
-        ScanResult.CHANNEL_WIDTH_80MHZ -> "80 MHz"
-        ScanResult.CHANNEL_WIDTH_160MHZ -> "160 MHz"
-        ScanResult.CHANNEL_WIDTH_80MHZ_PLUS_MHZ -> "80+80 MHz"
-        else -> "inconnue"
-    }
+    private fun widthName(width: Int): String = getString(
+        when (width) {
+            ScanResult.CHANNEL_WIDTH_20MHZ -> R.string.width_20
+            ScanResult.CHANNEL_WIDTH_40MHZ -> R.string.width_40
+            ScanResult.CHANNEL_WIDTH_80MHZ -> R.string.width_80
+            ScanResult.CHANNEL_WIDTH_160MHZ -> R.string.width_160
+            ScanResult.CHANNEL_WIDTH_80MHZ_PLUS_MHZ -> R.string.width_8080
+            else -> R.string.width_unknown
+        }
+    )
 
-    private fun cellularName(type: Int): String = when (type) {
-        TelephonyManager.NETWORK_TYPE_NR -> "5G"
-        TelephonyManager.NETWORK_TYPE_LTE -> "4G (LTE)"
-        TelephonyManager.NETWORK_TYPE_HSPAP,
-        TelephonyManager.NETWORK_TYPE_HSDPA,
-        TelephonyManager.NETWORK_TYPE_HSUPA,
-        TelephonyManager.NETWORK_TYPE_UMTS -> "3G"
-        TelephonyManager.NETWORK_TYPE_EDGE,
-        TelephonyManager.NETWORK_TYPE_GPRS -> "2G"
-        TelephonyManager.NETWORK_TYPE_UNKNOWN -> "aucune connexion mobile"
-        else -> "autre"
-    }
+    private fun cellularName(type: Int): String = getString(
+        when (type) {
+            TelephonyManager.NETWORK_TYPE_NR -> R.string.cell_5g
+            TelephonyManager.NETWORK_TYPE_LTE -> R.string.cell_4g
+            TelephonyManager.NETWORK_TYPE_HSPAP,
+            TelephonyManager.NETWORK_TYPE_HSDPA,
+            TelephonyManager.NETWORK_TYPE_HSUPA,
+            TelephonyManager.NETWORK_TYPE_UMTS -> R.string.cell_3g
+            TelephonyManager.NETWORK_TYPE_EDGE,
+            TelephonyManager.NETWORK_TYPE_GPRS -> R.string.cell_2g
+            TelephonyManager.NETWORK_TYPE_UNKNOWN -> R.string.cell_none
+            else -> R.string.cell_other
+        }
+    )
 
     // 6. Signal en direct
     private fun toggleSignal() {
         if (signalChart.visibility == View.VISIBLE) {
             stopSignal()
-            show("Mesure du signal arrêtée.")
+            show(getString(R.string.signal_stopped))
             return
         }
         if (!wifiManager.isWifiEnabled) {
-            show("Active le wifi pour mesurer le signal.")
+            show(getString(R.string.signal_enable_wifi))
             return
         }
         setBusy(false)
@@ -570,33 +633,33 @@ class MainActivity : AppCompatActivity() {
         stopSignal()
         val entries = history.recent()
         if (entries.isEmpty()) {
-            show("Aucun résultat enregistré pour l'instant.")
+            show(getString(R.string.history_empty))
             return
         }
-        val format = SimpleDateFormat("dd/MM HH:mm", Locale.FRANCE)
-        val sb = StringBuilder("Historique (${entries.size} derniers tests)\n\n")
+        val format = SimpleDateFormat("dd/MM HH:mm", Locale.getDefault())
+        val sb = StringBuilder(getString(R.string.history_title, entries.size)).append("\n\n")
         for (e in entries) {
             val date = format.format(Date(e.getLong("time")))
             when (e.getString("type")) {
                 "vitesse" -> sb.append(
-                    String.format(
-                        "%s  Vitesse : %.1f Mb/s (%s, %s)\n",
+                    getString(
+                        R.string.history_speed,
                         date, e.getDouble("mbps"), e.optString("bande"), e.optString("ssid")
                     )
-                )
+                ).append("\n")
                 "qualite" -> sb.append(
-                    String.format(
-                        "%s  Qualité : ping %.0f ms, gigue %.0f ms, perte %.1f %%\n",
+                    getString(
+                        R.string.history_quality,
                         date, e.getDouble("ping"), e.getDouble("jitter"), e.getDouble("loss")
                     )
-                )
+                ).append("\n")
             }
         }
         show(sb.toString())
     }
 
     private fun intToIp(ip: Int): String {
-        if (ip == 0) return "inconnue"
+        if (ip == 0) return "?"
         return "${ip and 0xff}.${ip shr 8 and 0xff}.${ip shr 16 and 0xff}.${ip shr 24 and 0xff}"
     }
 }

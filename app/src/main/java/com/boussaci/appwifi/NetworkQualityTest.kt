@@ -1,5 +1,6 @@
 package com.boussaci.appwifi
 
+import android.content.Context
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.math.abs
@@ -24,8 +25,8 @@ object NetworkQualityTest {
     private const val PING_SAMPLES = 20
 
     /** Retourne null si le test est arrêté avant la fin. */
-    fun run(shouldStop: () -> Boolean, onProgress: (String) -> Unit): QualityResult? {
-        onProgress("Test de latence en cours...")
+    fun run(context: Context, shouldStop: () -> Boolean, onProgress: (String) -> Unit): QualityResult? {
+        onProgress(context.getString(R.string.q_latency))
         val samples = mutableListOf<Long>()
         var failures = 0
         repeat(PING_SAMPLES) {
@@ -42,7 +43,7 @@ object NetworkQualityTest {
         } else null
         val lossPct = failures * 100.0 / PING_SAMPLES
 
-        onProgress("Test de débit en cours...")
+        onProgress(context.getString(R.string.q_speed))
         val speeds = mutableListOf<Double>()
         for ((_, url) in SpeedTestServers.servers.take(3)) {
             if (shouldStop()) return null
@@ -50,50 +51,50 @@ object NetworkQualityTest {
                 speeds.add(downloadMbps(url))
             } catch (_: Exception) {
             }
-            onProgress("Test de débit : ${speeds.size}/3")
+            onProgress(context.getString(R.string.q_speed_progress, speeds.size))
         }
         val avgMbps = if (speeds.isNotEmpty()) speeds.average() else null
         val minMbps = speeds.minOrNull()
 
         val sb = StringBuilder()
-        sb.append("JEUX\n")
+        sb.append(context.getString(R.string.q_games)).append("\n")
         if (avgPing == null || jitter == null) {
-            sb.append("Aucune réponse du serveur. Vérifie ta connexion.\n\n")
+            sb.append(context.getString(R.string.q_no_response)).append("\n\n")
         } else {
-            sb.append(String.format("Ping moyen : %.0f ms\n", avgPing))
-            sb.append(String.format("Gigue : %.0f ms\n", jitter))
-            sb.append(String.format("Perte de paquets : %.1f %%\n", lossPct))
-            sb.append("Verdict : ${gamingVerdict(avgPing, jitter, lossPct)}\n\n")
+            sb.append(context.getString(R.string.q_ping, avgPing)).append("\n")
+            sb.append(context.getString(R.string.q_jitter, jitter)).append("\n")
+            sb.append(context.getString(R.string.q_loss, lossPct)).append("\n")
+            sb.append(context.getString(R.string.q_verdict, gamingVerdict(context, avgPing, jitter, lossPct))).append("\n\n")
         }
 
-        sb.append("VIDÉO ET STREAMING\n")
+        sb.append(context.getString(R.string.q_video_stream)).append("\n")
         if (avgMbps == null || minMbps == null) {
-            sb.append("Débit impossible à mesurer.\n")
+            sb.append(context.getString(R.string.q_no_speed)).append("\n")
         } else {
-            sb.append(String.format("Débit moyen : %.1f Mb/s (minimum %.1f Mb/s)\n", avgMbps, minMbps))
-            sb.append("Vidéo : ${videoVerdict(avgMbps)}\n")
-            sb.append("Streaming : ${streamingVerdict(avgMbps, minMbps)}\n")
+            sb.append(context.getString(R.string.q_speed_result, avgMbps, minMbps)).append("\n")
+            sb.append(context.getString(R.string.q_video, videoVerdict(context, avgMbps))).append("\n")
+            sb.append(context.getString(R.string.q_stream, streamingVerdict(context, avgMbps, minMbps))).append("\n")
         }
         return QualityResult(avgPing, jitter, lossPct, avgMbps, sb.toString())
     }
 
-    private fun gamingVerdict(ping: Double, jitter: Double, loss: Double): String = when {
-        ping <= 40 && jitter <= 10 && loss <= 1 -> "Excellent, idéal pour le jeu en ligne"
-        ping <= 80 && jitter <= 30 && loss <= 3 -> "Correct, quelques saccades possibles"
-        else -> "Mauvais, lag et déconnexions probables"
+    private fun gamingVerdict(context: Context, ping: Double, jitter: Double, loss: Double): String = when {
+        ping <= 40 && jitter <= 10 && loss <= 1 -> context.getString(R.string.gaming_excellent)
+        ping <= 80 && jitter <= 30 && loss <= 3 -> context.getString(R.string.gaming_correct)
+        else -> context.getString(R.string.gaming_bad)
     }
 
-    private fun videoVerdict(mbps: Double): String = when {
-        mbps >= 25 -> "4K possible"
-        mbps >= 5 -> "HD (1080p) possible"
-        mbps >= 3 -> "SD seulement (480p)"
-        else -> "insuffisant, même en SD"
+    private fun videoVerdict(context: Context, mbps: Double): String = when {
+        mbps >= 25 -> context.getString(R.string.video_4k)
+        mbps >= 5 -> context.getString(R.string.video_hd)
+        mbps >= 3 -> context.getString(R.string.video_sd)
+        else -> context.getString(R.string.video_insufficient)
     }
 
-    private fun streamingVerdict(avg: Double, min: Double): String = when {
-        avg >= 10 && min >= 5 -> "Stable, pas de coupure attendue"
-        avg >= 5 -> "Fragile, risque de mise en mémoire tampon"
-        else -> "Insuffisant, coupures fréquentes probables"
+    private fun streamingVerdict(context: Context, avg: Double, min: Double): String = when {
+        avg >= 10 && min >= 5 -> context.getString(R.string.stream_stable)
+        avg >= 5 -> context.getString(R.string.stream_fragile)
+        else -> context.getString(R.string.stream_bad)
     }
 
     fun ping(url: String): Long? = try {

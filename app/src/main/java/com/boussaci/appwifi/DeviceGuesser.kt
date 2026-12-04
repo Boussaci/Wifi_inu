@@ -1,5 +1,9 @@
 package com.boussaci.appwifi
 
+enum class DeviceType {
+    PHONE, COMPUTER, TV, PRINTER, IOT, TV_CAST, IPHONE, PRINTER_PROBABLE, WINDOWS, SERVER, PHONE_RANDOM_MAC, UNKNOWN
+}
+
 /**
  * Devine le type d'un appareil à partir de son nom réseau, de ses ports ouverts et de son adresse MAC.
  * C'est une estimation : Android ne donne pas le type exact des appareils voisins.
@@ -12,22 +16,22 @@ object DeviceGuesser {
     private val printerKeywords = listOf("printer", "print", "epson", "canon", "brother")
     private val iotKeywords = listOf("esp", "tuya", "shelly", "plug", "bulb", "camera", "cam")
 
-    fun guessType(hostname: String?, mac: String, ports: List<Int> = emptyList()): String {
+    fun guessType(hostname: String?, mac: String, ports: List<Int> = emptyList()): DeviceType {
         val name = hostname?.lowercase().orEmpty()
         fun matches(words: List<String>) = words.any { name.contains(it) }
         return when {
-            matches(phoneKeywords) -> "Téléphone"
-            matches(computerKeywords) -> "Ordinateur"
-            matches(tvKeywords) -> "TV"
-            matches(printerKeywords) -> "Imprimante"
-            matches(iotKeywords) -> "Objet connecté"
-            ports.contains(7000) || ports.contains(8009) -> "TV ou écran (Chromecast/AirPlay probable)"
-            ports.contains(62078) -> "Téléphone iPhone (probable)"
-            ports.contains(9100) -> "Imprimante (probable)"
-            ports.contains(445) -> "Ordinateur Windows (probable)"
-            ports.contains(22) -> "Ordinateur ou serveur (probable)"
-            isRandomMac(mac) -> "Téléphone probable (adresse MAC privée)"
-            else -> "Appareil inconnu"
+            matches(phoneKeywords) -> DeviceType.PHONE
+            matches(computerKeywords) -> DeviceType.COMPUTER
+            matches(tvKeywords) -> DeviceType.TV
+            matches(printerKeywords) -> DeviceType.PRINTER
+            matches(iotKeywords) -> DeviceType.IOT
+            ports.contains(7000) || ports.contains(8009) -> DeviceType.TV_CAST
+            ports.contains(62078) -> DeviceType.IPHONE
+            ports.contains(9100) -> DeviceType.PRINTER_PROBABLE
+            ports.contains(445) -> DeviceType.WINDOWS
+            ports.contains(22) -> DeviceType.SERVER
+            isRandomMac(mac) -> DeviceType.PHONE_RANDOM_MAC
+            else -> DeviceType.UNKNOWN
         }
     }
 
