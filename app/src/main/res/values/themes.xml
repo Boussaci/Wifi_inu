@@ -26,4 +26,17 @@
         <item name="android:navigationBarColor">#0F0A1F</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
+    <style name="Theme.AppWifi.Hacker" parent="Theme.AppCompat">
+        <item name="colorPrimary">#8A0F1C</item>
+        <item name="colorPrimaryDark">#3D060C</item>
+        <item name="colorAccent">#FF2E4D</item>
+        <item name="colorButtonNormal">#1A0406</item>
+        <item name="android:windowBackground">#000000</item>
+        <item name="android:textColorPrimary">#FFFFFF</item>
+        <item name="android:textColorSecondary">#FF6B7A</item>
+        <item name="android:colorBackground">#000000</item>
+        <item name="android:statusBarColor">#000000</item>
+        <item name="android:navigationBarColor">#000000</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
 </resources>

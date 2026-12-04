@@ -45,6 +45,8 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun themeIndex(): Int = prefs.getInt("theme", 0)
+
     private fun stopSignal() {
         handler.removeCallbacks(signalTick)
         if (::signalChart.isInitialized) signalChart.visibility = View.GONE
@@ -80,7 +82,13 @@ class MainActivity : AppCompatActivity() {
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        setTheme(if (prefs.getBoolean("colorful", false)) R.style.Theme_AppWifi_Colorful else R.style.Theme_AppWifi)
+        setTheme(
+            when (themeIndex()) {
+                1 -> R.style.Theme_AppWifi_Colorful
+                2 -> R.style.Theme_AppWifi_Hacker
+                else -> R.style.Theme_AppWifi
+            }
+        )
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
@@ -88,12 +96,13 @@ class MainActivity : AppCompatActivity() {
         output = findViewById(R.id.outputText)
         progress = findViewById(R.id.progressBar)
         signalChart = findViewById(R.id.signalChart)
-        val colorful = prefs.getBoolean("colorful", false)
-        signalChart.setColor(if (colorful) Color.parseColor("#FF4D8D") else Color.parseColor("#D4AF37"))
-        (progress as Wifi3DView).setColors(
-            if (colorful) Color.parseColor("#FF4D8D") else Color.parseColor("#F5D76E"),
-            if (colorful) Color.parseColor("#7DF9FF") else Color.parseColor("#D4AF37")
-        )
+        val accent = when (themeIndex()) {
+            1 -> Pair(Color.parseColor("#FF4D8D"), Color.parseColor("#7DF9FF"))
+            2 -> Pair(Color.parseColor("#FF2E4D"), Color.parseColor("#FF8A95"))
+            else -> Pair(Color.parseColor("#F5D76E"), Color.parseColor("#D4AF37"))
+        }
+        signalChart.setColor(accent.second)
+        (progress as Wifi3DView).setColors(accent.first, accent.second)
         statusText = findViewById(R.id.statusText)
 
         findViewById<Button>(R.id.btnNetworks).setOnClickListener { withPermissions { startScan() } }
@@ -105,7 +114,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnFilter5).setOnClickListener { bandFilter = "5 GHz"; showNetworks() }
         findViewById<Button>(R.id.btnSignal).setOnClickListener { toggleSignal() }
         findViewById<Button>(R.id.btnTheme).setOnClickListener {
-            prefs.edit().putBoolean("colorful", !prefs.getBoolean("colorful", false)).apply()
+            prefs.edit().putInt("theme", (themeIndex() + 1) % 3).apply()
             recreate()
         }
         findViewById<Button>(R.id.btnNetType).setOnClickListener {
