@@ -1,6 +1,8 @@
 package com.boussaci.appwifi
 
 import android.Manifest
+import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -47,6 +49,15 @@ class MainActivity : AppCompatActivity() {
 
     private fun themeIndex(): Int = prefs.getInt("theme", 0)
 
+    // Texte d'état qui pulse pendant un test
+    private val statusPulse by lazy {
+        ObjectAnimator.ofFloat(statusText, View.ALPHA, 0.3f, 1f).apply {
+            duration = 700
+            repeatMode = ValueAnimator.REVERSE
+            repeatCount = ValueAnimator.INFINITE
+        }
+    }
+
     private fun stopSignal() {
         handler.removeCallbacks(signalTick)
         if (::signalChart.isInitialized) signalChart.visibility = View.GONE
@@ -60,6 +71,10 @@ class MainActivity : AppCompatActivity() {
         if (busy) {
             dots = 0
             handler.post(dotsRunnable)
+            statusPulse.start()
+        } else {
+            statusPulse.cancel()
+            statusText.alpha = 1f
         }
     }
     private val handler = Handler(Looper.getMainLooper())
