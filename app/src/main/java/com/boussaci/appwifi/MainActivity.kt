@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.Typeface
 import android.net.wifi.ScanResult
 import android.net.wifi.WifiManager
 import android.os.Build
@@ -62,7 +63,7 @@ class MainActivity : AppCompatActivity() {
             if (result.values.all { it }) {
                 pendingAction?.invoke()
             } else {
-                output.text = "Permission refusée. L'application a besoin de la localisation pour lire les réseaux wifi."
+                show("Permission refusée. L'application a besoin de la localisation pour lire les réseaux wifi.")
             }
             pendingAction = null
         }
@@ -109,6 +110,36 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // Affichage des résultats. En thème matrix : scan, puis texte tapé caractère par caractère.
+    private var typeJob: Runnable? = null
+
+    private fun show(text: String) {
+        typeJob?.let { handler.removeCallbacks(it) }
+        typeJob = null
+        if (ThemeHelper.themeIndex(this) != 3) {
+            output.text = text
+            return
+        }
+        val full = "wifi_inu@android:~$ scan --resultats\n\n" + text
+        var i = 0
+        var scanned = false
+        val job = object : Runnable {
+            override fun run() {
+                if (!scanned) {
+                    scanned = true
+                    output.text = "Scan en cours..."
+                    handler.postDelayed(this, 500)
+                    return
+                }
+                i = minOf(full.length, i + 4)
+                output.text = full.substring(0, i) + (if (i < full.length) "_" else "")
+                if (i < full.length) handler.postDelayed(this, 12)
+            }
+        }
+        typeJob = job
+        handler.post(job)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         setTheme(ThemeHelper.themeRes(ThemeHelper.themeIndex(this)))
         super.onCreate(savedInstanceState)
@@ -120,6 +151,7 @@ class MainActivity : AppCompatActivity() {
         progress = findViewById(R.id.progressBar)
         equalizer = findViewById(R.id.equalizer)
         signalChart = findViewById(R.id.signalChart)
+        if (ThemeHelper.themeIndex(this) == 3) output.typeface = Typeface.MONOSPACE
 
         val accent = accentFor(ThemeHelper.themeIndex(this))
         (progress as Wifi3DView).setColors(accent.first, accent.second)
@@ -140,7 +172,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnHistory).setOnClickListener { showHistory() }
         findViewById<Button>(R.id.btnClearHistory).setOnClickListener {
             history.clear()
-            output.text = "Historique effacé."
+            show("Historique effacé.")
         }
         findViewById<Button>(R.id.btnTheme).setOnClickListener {
             val next = (ThemeHelper.themeIndex(this) + 1) % ThemeHelper.THEME_COUNT
@@ -165,7 +197,7 @@ class MainActivity : AppCompatActivity() {
         stopSignal()
         if (progress.visibility == View.VISIBLE || equalizer.visibility == View.VISIBLE) {
             setBusy(false)
-            output.text = "Test interrompu."
+            show("Test interrompu.")
         }
         try {
             unregisterReceiver(scanReceiver)
@@ -176,6 +208,7 @@ class MainActivity : AppCompatActivity() {
     private fun accentFor(index: Int): Pair<Int, Int> = when (index) {
         1 -> Pair(Color.parseColor("#FF4D8D"), Color.parseColor("#7DF9FF"))
         2 -> Pair(Color.parseColor("#FF2E4D"), Color.parseColor("#FF8A95"))
+        3 -> Pair(Color.parseColor("#00FF41"), Color.parseColor("#008F11"))
         else -> Pair(Color.parseColor("#F5D76E"), Color.parseColor("#D4AF37"))
     }
 
@@ -258,7 +291,7 @@ class MainActivity : AppCompatActivity() {
     @Suppress("DEPRECATION")
     private fun startScan() {
         setBusy(true)
-        output.text = "Recherche des réseaux..."
+        show("Recherche des réseaux...")
         if (!wifiManager.startScan()) showNetworks()
     }
 
@@ -267,7 +300,7 @@ class MainActivity : AppCompatActivity() {
         setBusy(false)
         val all = wifiManager.scanResults
         if (all.isEmpty()) {
-            output.text = "Aucun réseau trouvé. Lance d'abord « Réseaux wifi disponibles »."
+            show("Aucun réseau trouvé. Lance d'abord « Réseaux wifi disponibles ».")
             return
         }
         val results = all
@@ -287,20 +320,20 @@ class MainActivity : AppCompatActivity() {
                 sb.append("   Autres réseaux sur ce canal : $others\n\n")
             }
         }
-        output.text = sb.toString()
+        show(sb.toString())
     }
 
     // 2. Test de vitesse, par serveur le plus proche, avec comparaison des bandes
     private fun runSpeedTest() {
         if (!isWifiConnected()) {
-            output.text = "Connecte-toi d'abord au wifi pour tester la vitesse."
+            show("Connecte-toi d'abord au wifi pour tester la vitesse.")
             return
         }
         val band = currentBand() ?: "inconnue"
         val ssid = currentSsid()
         cancelled.set(false)
         setBusy(true)
-        output.text = "Test de vitesse en cours sur la bande $band..."
+        show("Test de vitesse en cours sur la bande $band...")
         Thread {
             val ordered = SpeedTestServers.servers
                 .map { it to (NetworkQualityTest.ping(it.second) ?: Long.MAX_VALUE) }
@@ -313,7 +346,7 @@ class MainActivity : AppCompatActivity() {
                 if (!isWifiConnected()) {
                     handler.post {
                         setBusy(false)
-                        output.text = "Le wifi s'est déconnecté pendant le test."
+                        show("Le wifi s'est déconnecté pendant le test.")
                     }
                     return@Thread
                 }
@@ -351,7 +384,7 @@ class MainActivity : AppCompatActivity() {
             sb.append("\nPour comparer : connecte-toi à ton réseau 2,4 GHz puis à ton réseau 5 GHz, et relance le test.")
             handler.post {
                 setBusy(false)
-                output.text = sb.toString()
+                show(sb.toString())
             }
         }.start()
     }
@@ -381,13 +414,13 @@ class MainActivity : AppCompatActivity() {
     // 3. Test jeux, vidéo et streaming
     private fun runQualityTest() {
         if (!isWifiConnected()) {
-            output.text = "Connecte-toi d'abord au wifi pour lancer ce test."
+            show("Connecte-toi d'abord au wifi pour lancer ce test.")
             return
         }
         val ssid = currentSsid()
         cancelled.set(false)
         setBusy(true)
-        output.text = "Test de qualité en cours..."
+        show("Test de qualité en cours...")
         Thread {
             val result = NetworkQualityTest.run(
                 shouldStop = { cancelled.get() || !isWifiConnected() },
@@ -396,7 +429,7 @@ class MainActivity : AppCompatActivity() {
             handler.post {
                 setBusy(false)
                 if (result == null) {
-                    output.text = "Test arrêté (wifi déconnecté ou application fermée)."
+                    show("Test arrêté (wifi déconnecté ou application fermée).")
                     return@post
                 }
                 history.add(
@@ -409,7 +442,7 @@ class MainActivity : AppCompatActivity() {
                         .put("loss", result.lossPct)
                         .put("mbps", result.avgMbps ?: -1.0)
                 )
-                output.text = result.report
+                show(result.report)
             }
         }.start()
     }
@@ -421,12 +454,12 @@ class MainActivity : AppCompatActivity() {
         val ssid = currentSsid()
         val myIp = intToIp(info?.ipAddress ?: 0)
         if (myIp == "inconnue") {
-            output.text = "Connecte-toi d'abord au wifi."
+            show("Connecte-toi d'abord au wifi.")
             return
         }
         cancelled.set(false)
         setBusy(true)
-        output.text = "Recherche des appareils..."
+        show("Recherche des appareils...")
         Thread {
             val devices = DeviceScanner.scanSubnet(myIp, shouldStop = { cancelled.get() }) { done ->
                 handler.post { output.text = "Recherche des appareils... ($done/254)" }
@@ -452,7 +485,7 @@ class MainActivity : AppCompatActivity() {
             }
             handler.post {
                 setBusy(false)
-                output.text = sb.toString()
+                show(sb.toString())
             }
         }.start()
     }
@@ -491,7 +524,7 @@ class MainActivity : AppCompatActivity() {
             "autorisation refusée"
         }
         sb.append("Données mobiles : $cellular")
-        output.text = sb.toString()
+        show(sb.toString())
     }
 
     private fun widthName(width: Int): String = when (width) {
@@ -520,11 +553,11 @@ class MainActivity : AppCompatActivity() {
     private fun toggleSignal() {
         if (signalChart.visibility == View.VISIBLE) {
             stopSignal()
-            output.text = "Mesure du signal arrêtée."
+            show("Mesure du signal arrêtée.")
             return
         }
         if (!wifiManager.isWifiEnabled) {
-            output.text = "Active le wifi pour mesurer le signal."
+            show("Active le wifi pour mesurer le signal.")
             return
         }
         setBusy(false)
@@ -537,7 +570,7 @@ class MainActivity : AppCompatActivity() {
         stopSignal()
         val entries = history.recent()
         if (entries.isEmpty()) {
-            output.text = "Aucun résultat enregistré pour l'instant."
+            show("Aucun résultat enregistré pour l'instant.")
             return
         }
         val format = SimpleDateFormat("dd/MM HH:mm", Locale.FRANCE)
@@ -559,7 +592,7 @@ class MainActivity : AppCompatActivity() {
                 )
             }
         }
-        output.text = sb.toString()
+        show(sb.toString())
     }
 
     private fun intToIp(ip: Int): String {
