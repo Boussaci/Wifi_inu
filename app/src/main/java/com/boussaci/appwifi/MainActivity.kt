@@ -115,7 +115,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun withPermissions(extra: List<String> = emptyList(), action: () -> Unit) {
-        val needed = requiredPermissions() + extra
+        val needed = requiredPermissions().toList() + extra
         val granted = needed.all {
             ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
         }
