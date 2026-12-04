@@ -103,6 +103,12 @@ class MainActivity : AppCompatActivity() {
         if (!started) showNetworks()
     }
 
+    private fun bandOf(frequency: Int): String = when {
+        frequency > 5900 -> "6 GHz"
+        frequency > 4900 -> "5 GHz"
+        else -> "2,4 GHz"
+    }
+
     @Suppress("DEPRECATION")
     private fun showNetworks() {
         val results = wifiManager.scanResults.sortedByDescending { it.level }
@@ -110,21 +116,39 @@ class MainActivity : AppCompatActivity() {
             output.text = "Aucun réseau trouvé."
             return
         }
-        val sb = StringBuilder("Réseaux wifi disponibles (${results.size})\n\n")
-        for (r in results) {
-            val name = if (r.SSID.isNullOrEmpty()) "(réseau masqué)" else r.SSID
-            val percent = (2 * (r.level + 100)).coerceIn(0, 100)
-            val band = if (r.frequency > 4900) "5 GHz" else "2,4 GHz"
-            sb.append("$name\n   Force : $percent %  (${r.level} dBm)  $band\n\n")
+        val groups = results.groupBy { bandOf(it.frequency) }
+        val sb = StringBuilder("Réseaux wifi disponibles (${results.size})\n")
+        for (band in listOf("6 GHz", "5 GHz", "2,4 GHz")) {
+            val list = groups[band] ?: continue
+            sb.append("\n=== Bande $band (${list.size}) ===\n\n")
+            for (r in list) {
+                val name = if (r.SSID.isNullOrEmpty()) "(réseau masqué)" else r.SSID
+                val percent = (2 * (r.level + 100)).coerceIn(0, 100)
+                sb.append("$name\n   Force : $percent %  (${r.level} dBm)\n\n")
+            }
         }
         output.text = sb.toString()
     }
 
-    // 2. Test de vitesse sur plusieurs serveurs
+    // 2. Test de vitesse par bande (5 GHz / 2,4 GHz)
+    private val bandSpeeds = mutableMapOf<String, Double>()
+
+    @Suppress("DEPRECATION")
+    private fun currentBand(): String? {
+        val info = wifiManager.connectionInfo ?: return null
+        if (!wifiManager.isWifiEnabled || info.networkId == -1) return null
+        return bandOf(info.frequency)
+    }
+
     private fun runSpeedTest() {
-        output.text = "Test de vitesse en cours..."
+        val band = currentBand()
+        if (band == null) {
+            output.text = "Connecte-toi d'abord au wifi pour tester la vitesse."
+            return
+        }
+        output.text = "Test de vitesse en cours sur la bande $band..."
         Thread {
-            val sb = StringBuilder("Test de vitesse (téléchargement)\n\n")
+            val sb = StringBuilder("Test de vitesse (téléchargement) sur la bande $band\n\n")
             val speeds = mutableListOf<Double>()
             for ((name, url) in SpeedTestServers.servers) {
                 val line = try {
@@ -138,10 +162,17 @@ class MainActivity : AppCompatActivity() {
                 handler.post { output.text = sb.toString() + "\nTest en cours..." }
             }
             if (speeds.isNotEmpty()) {
-                sb.append(String.format("\nMoyenne : %.1f Mb/s (%d serveurs réussis)", speeds.average(), speeds.size))
+                val avg = speeds.average()
+                bandSpeeds[band] = avg
+                sb.append(String.format("\nMoyenne : %.1f Mb/s (%d serveurs réussis)", avg, speeds.size))
             } else {
                 sb.append("\nAucun serveur n'a répondu. Vérifie ta connexion.")
             }
+            sb.append("\n\n=== Comparaison des bandes ===\n")
+            for ((b, v) in bandSpeeds) {
+                sb.append(String.format("%s : %.1f Mb/s\n", b, v))
+            }
+            sb.append("\nPour comparer : connecte-toi à ton réseau 2,4 GHz puis à ton réseau 5 GHz, et relance le test.")
             handler.post { output.text = sb.toString() }
         }.start()
     }
