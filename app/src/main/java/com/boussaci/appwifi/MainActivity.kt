@@ -30,7 +30,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var wifiManager: WifiManager
     private lateinit var output: TextView
-    private lateinit var progress: ProgressBar
+    private lateinit var progress: View
     private lateinit var statusText: TextView
     private var dots = 0
     private val dotsRunnable = object : Runnable {
@@ -305,34 +305,30 @@ class MainActivity : AppCompatActivity() {
         val info = wifiManager.connectionInfo
         val ssid = info?.ssid?.replace("\"", "") ?: "inconnu"
         val myIp = intToIp(info?.ipAddress ?: 0)
+        if (myIp == "inconnue") {
+            output.text = "Connecte-toi d'abord au wifi."
+            return
+        }
         setBusy(true)
         output.text = "Recherche des appareils..."
         Thread {
-            val devices = try {
-                File("/proc/net/arp").readLines()
-                    .drop(1)
-                    .map { it.trim().split(Regex("\\s+")) }
-                    .filter { it.size >= 4 && it[2] != "0x0" && it[3] != "00:00:00:00:00:00" }
-            } catch (e: Exception) {
-                emptyList()
+            val devices = DeviceScanner.scanSubnet(myIp) { done ->
+                handler.post { output.text = "Recherche des appareils... ($done/254)" }
             }
-
             val sb = StringBuilder("Wifi connecté : $ssid\nVotre adresse IP : $myIp\n\n")
             if (devices.isEmpty()) {
-                sb.append("Aucun appareil détecté.\n(Android 10 et plus limite souvent cette liste.)")
+                sb.append("Aucun appareil trouvé sur ce réseau.")
             } else {
                 sb.append("Appareils connectés (${devices.size})\n\n")
                 for (d in devices) {
-                    val ip = d[0]
-                    val mac = d[3]
-                    val host = try {
-                        InetAddress.getByName(ip).canonicalHostName.takeIf { it != ip }
-                    } catch (_: Exception) {
-                        null
+                    val type = when {
+                        d.ip == myIp -> "Cet appareil"
+                        d.ip.endsWith(".1") -> "Box / routeur (probable)"
+                        else -> DeviceGuesser.guessType(d.hostname, d.mac, d.openPorts)
                     }
-                    sb.append("Type : ${DeviceGuesser.guessType(host, mac)}\n")
-                    sb.append("IP : $ip\nMAC : $mac\n")
-                    if (host != null) sb.append("Nom : $host\n")
+                    sb.append("Type : $type\nIP : ${d.ip}\n")
+                    if (d.mac.isNotEmpty()) sb.append("MAC : ${d.mac}\n")
+                    if (d.hostname != null) sb.append("Nom : ${d.hostname}\n")
                     sb.append("\n")
                 }
             }

@@ -1,7 +1,7 @@
 package com.boussaci.appwifi
 
 /**
- * Devine le type d'un appareil à partir de son nom réseau et de son adresse MAC.
+ * Devine le type d'un appareil à partir de son nom réseau, de ses ports ouverts et de son adresse MAC.
  * C'est une estimation : Android ne donne pas le type exact des appareils voisins.
  */
 object DeviceGuesser {
@@ -12,7 +12,7 @@ object DeviceGuesser {
     private val printerKeywords = listOf("printer", "print", "epson", "canon", "brother")
     private val iotKeywords = listOf("esp", "tuya", "shelly", "plug", "bulb", "camera", "cam")
 
-    fun guessType(hostname: String?, mac: String): String {
+    fun guessType(hostname: String?, mac: String, ports: List<Int> = emptyList()): String {
         val name = hostname?.lowercase().orEmpty()
         fun matches(words: List<String>) = words.any { name.contains(it) }
         return when {
@@ -21,6 +21,11 @@ object DeviceGuesser {
             matches(tvKeywords) -> "TV"
             matches(printerKeywords) -> "Imprimante"
             matches(iotKeywords) -> "Objet connecté"
+            ports.contains(7000) || ports.contains(8009) -> "TV ou écran (Chromecast/AirPlay probable)"
+            ports.contains(62078) -> "Téléphone iPhone (probable)"
+            ports.contains(9100) -> "Imprimante (probable)"
+            ports.contains(445) -> "Ordinateur Windows (probable)"
+            ports.contains(22) -> "Ordinateur ou serveur (probable)"
             isRandomMac(mac) -> "Téléphone probable (adresse MAC privée)"
             else -> "Appareil inconnu"
         }
