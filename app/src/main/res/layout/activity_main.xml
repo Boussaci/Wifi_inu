@@ -23,6 +23,12 @@
         android:layout_height="wrap_content"
         android:text="Appareils connectés" />
 
+    <Button
+        android:id="@+id/btnQuality"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Test jeux, vidéo et streaming" />
+
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"

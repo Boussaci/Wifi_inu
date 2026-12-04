@@ -1,0 +1,126 @@
+package com.example.appwifi
+
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlin.math.abs
+
+/**
+ * Test de qualité réseau pour les jeux, la vidéo et le streaming.
+ * - Jeux : latence (ping), gigue (variation du ping) et perte de paquets (échecs).
+ * - Vidéo : débit nécessaire pour SD, HD et 4K.
+ * - Streaming : stabilité du débit sur plusieurs téléchargements.
+ */
+object NetworkQualityTest {
+
+    private const val PING_URL = "https://www.google.com/generate_204"
+    private const val PING_SAMPLES = 20
+
+    fun run(onProgress: (String) -> Unit): String {
+        val sb = StringBuilder()
+
+        // 1. Ping, gigue et perte
+        onProgress("Test de latence en cours...")
+        val samples = mutableListOf<Long>()
+        var failures = 0
+        repeat(PING_SAMPLES) {
+            val ms = ping(PING_URL)
+            if (ms == null) failures++ else samples.add(ms)
+            Thread.sleep(200)
+        }
+        val avgPing = if (samples.isNotEmpty()) samples.average() else Double.NaN
+        val jitter = if (samples.size > 1) {
+            samples.zipWithNext { a, b -> abs(b - a).toDouble() }.average()
+        } else Double.NaN
+        val lossPct = failures * 100.0 / PING_SAMPLES
+
+        // 2. Débit (vidéo et streaming)
+        onProgress("Test de débit en cours...")
+        val speeds = mutableListOf<Double>()
+        for ((_, url) in SpeedTestServers.servers.take(3)) {
+            try {
+                speeds.add(downloadMbps(url))
+            } catch (_: Exception) {
+            }
+            onProgress("Test de débit : ${speeds.size}/3")
+        }
+
+        // Jeux
+        sb.append("🎮 JEUX\n")
+        if (samples.isEmpty()) {
+            sb.append("Aucune réponse du serveur. Vérifie ta connexion.\n\n")
+        } else {
+            sb.append(String.format("Ping moyen : %.0f ms\n", avgPing))
+            sb.append(String.format("Gigue : %.0f ms\n", jitter))
+            sb.append(String.format("Perte de paquets : %.1f %%\n", lossPct))
+            sb.append("Verdict : ${gamingVerdict(avgPing, jitter, lossPct)}\n\n")
+        }
+
+        // Vidéo et streaming
+        sb.append("📺 VIDÉO ET STREAMING\n")
+        if (speeds.isEmpty()) {
+            sb.append("Débit impossible à mesurer.\n")
+        } else {
+            val avg = speeds.average()
+            val min = speeds.min()
+            sb.append(String.format("Débit moyen : %.1f Mb/s (minimum %.1f Mb/s)\n", avg, min))
+            sb.append("Vidéo : ${videoVerdict(avg)}\n")
+            sb.append("Streaming : ${streamingVerdict(avg, min)}\n")
+        }
+        return sb.toString()
+    }
+
+    private fun gamingVerdict(ping: Double, jitter: Double, loss: Double): String = when {
+        ping <= 40 && jitter <= 10 && loss <= 1 -> "Excellent, idéal pour le jeu en ligne"
+        ping <= 80 && jitter <= 30 && loss <= 3 -> "Correct, quelques saccades possibles"
+        else -> "Mauvais, lag et déconnexions probables"
+    }
+
+    private fun videoVerdict(mbps: Double): String = when {
+        mbps >= 25 -> "4K possible"
+        mbps >= 5 -> "HD (1080p) possible"
+        mbps >= 3 -> "SD seulement (480p)"
+        else -> "insuffisant, même en SD"
+    }
+
+    private fun streamingVerdict(avg: Double, min: Double): String = when {
+        avg >= 10 && min >= 5 -> "Stable, pas de coupure attendue"
+        avg >= 5 -> "Fragile, risque de mise en mémoire tampon"
+        else -> "Insuffisant, coupures fréquentes probables"
+    }
+
+    private fun ping(url: String): Long? = try {
+        val conn = URL(url).openConnection() as HttpURLConnection
+        conn.connectTimeout = 3_000
+        conn.readTimeout = 3_000
+        conn.useCaches = false
+        val start = System.nanoTime()
+        conn.responseCode
+        val ms = (System.nanoTime() - start) / 1_000_000
+        conn.disconnect()
+        ms
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun downloadMbps(url: String): Double {
+        val conn = URL(url).openConnection() as HttpURLConnection
+        try {
+            conn.connectTimeout = 8_000
+            conn.readTimeout = 10_000
+            val start = System.nanoTime()
+            var total = 0L
+            conn.inputStream.use { input ->
+                val buffer = ByteArray(16 * 1024)
+                while (true) {
+                    val n = input.read(buffer)
+                    if (n == -1) break
+                    total += n
+                }
+            }
+            val seconds = (System.nanoTime() - start) / 1_000_000_000.0
+            return total * 8 / seconds / 1_000_000
+        } finally {
+            conn.disconnect()
+        }
+    }
+}

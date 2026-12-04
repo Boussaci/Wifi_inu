@@ -53,6 +53,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnNetworks).setOnClickListener { withPermissions { startScan() } }
         findViewById<Button>(R.id.btnSpeed).setOnClickListener { runSpeedTest() }
         findViewById<Button>(R.id.btnDevices).setOnClickListener { withPermissions { showConnectedDevices() } }
+        findViewById<Button>(R.id.btnQuality).setOnClickListener { runQualityTest() }
     }
 
     override fun onStart() {
@@ -162,6 +163,17 @@ class MainActivity : AppCompatActivity() {
         } finally {
             conn.disconnect()
         }
+    }
+
+    // 4. Test jeux, vidéo et streaming
+    private fun runQualityTest() {
+        output.text = "Test de qualité en cours..."
+        Thread {
+            val result = NetworkQualityTest.run { msg ->
+                handler.post { output.text = msg }
+            }
+            handler.post { output.text = result }
+        }.start()
     }
 
     // 3. Appareils connectés au wifi
