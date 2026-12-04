@@ -50,6 +50,10 @@ Pour utiliser ta propre clé, crée un fichier `.jks` (avec Android Studio : Bui
 
 Garde ce fichier `.jks` et ses mots de passe en lieu sûr : sans eux, tu ne pourras plus mettre à jour l'application sur le Play Store.
 
+## Licence
+
+Cette application est protégée par une licence personnelle. Tous droits réservés à Boussaci. Voir le fichier [LICENSE](LICENSE). Toute copie, modification ou distribution est interdite sans autorisation écrite de l'auteur.
+
 ## Installer l'application
 
 Télécharge l'APK et installe-le sur ton téléphone. Android demandera d'autoriser l'installation depuis une source inconnue.
