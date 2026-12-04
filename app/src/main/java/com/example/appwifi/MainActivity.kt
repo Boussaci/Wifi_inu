@@ -14,6 +14,8 @@ import android.os.Handler
 import android.os.Looper
 import android.telephony.TelephonyManager
 import android.widget.Button
+import android.view.View
+import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -26,6 +28,26 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var wifiManager: WifiManager
     private lateinit var output: TextView
+    private lateinit var progress: ProgressBar
+    private lateinit var statusText: TextView
+    private var dots = 0
+    private val dotsRunnable = object : Runnable {
+        override fun run() {
+            dots = (dots + 1) % 4
+            statusText.text = "Test en cours" + ".".repeat(dots)
+            handler.postDelayed(this, 400)
+        }
+    }
+
+    private fun setBusy(busy: Boolean) {
+        progress.visibility = if (busy) View.VISIBLE else View.GONE
+        statusText.visibility = if (busy) View.VISIBLE else View.GONE
+        handler.removeCallbacks(dotsRunnable)
+        if (busy) {
+            dots = 0
+            handler.post(dotsRunnable)
+        }
+    }
     private val handler = Handler(Looper.getMainLooper())
     private var pendingAction: (() -> Unit)? = null
 
@@ -51,6 +73,8 @@ class MainActivity : AppCompatActivity() {
 
         wifiManager = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
         output = findViewById(R.id.outputText)
+        progress = findViewById(R.id.progressBar)
+        statusText = findViewById(R.id.statusText)
 
         findViewById<Button>(R.id.btnNetworks).setOnClickListener { withPermissions { startScan() } }
         findViewById<Button>(R.id.btnSpeed).setOnClickListener { runSpeedTest() }
@@ -104,6 +128,7 @@ class MainActivity : AppCompatActivity() {
     // 1. Réseaux wifi disponibles et leur force
     @Suppress("DEPRECATION")
     private fun startScan() {
+        setBusy(true)
         output.text = "Recherche des réseaux..."
         val started = wifiManager.startScan()
         if (!started) showNetworks()
@@ -117,6 +142,7 @@ class MainActivity : AppCompatActivity() {
 
     @Suppress("DEPRECATION")
     private fun showNetworks() {
+        setBusy(false)
         val results = wifiManager.scanResults.sortedByDescending { it.level }
         if (results.isEmpty()) {
             output.text = "Aucun réseau trouvé."
@@ -152,6 +178,7 @@ class MainActivity : AppCompatActivity() {
             output.text = "Connecte-toi d'abord au wifi pour tester la vitesse."
             return
         }
+        setBusy(true)
         output.text = "Test de vitesse en cours sur la bande $band..."
         Thread {
             val sb = StringBuilder("Test de vitesse (téléchargement) sur la bande $band\n\n")
@@ -179,7 +206,7 @@ class MainActivity : AppCompatActivity() {
                 sb.append(String.format("%s : %.1f Mb/s\n", b, v))
             }
             sb.append("\nPour comparer : connecte-toi à ton réseau 2,4 GHz puis à ton réseau 5 GHz, et relance le test.")
-            handler.post { output.text = sb.toString() }
+            handler.post { setBusy(false); output.text = sb.toString() }
         }.start()
     }
 
@@ -207,12 +234,13 @@ class MainActivity : AppCompatActivity() {
 
     // 4. Test jeux, vidéo et streaming
     private fun runQualityTest() {
+        setBusy(true)
         output.text = "Test de qualité en cours..."
         Thread {
             val result = NetworkQualityTest.run { msg ->
                 handler.post { output.text = msg }
             }
-            handler.post { output.text = result }
+            handler.post { setBusy(false); output.text = result }
         }.start()
     }
 
