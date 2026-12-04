@@ -41,6 +41,47 @@
         android:layout_height="wrap_content"
         android:text="Changer de thème (doré / coloré)" />
 
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/btnFilterAll"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Tous" />
+
+        <Button
+            android:id="@+id/btnFilter24"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="2,4 GHz" />
+
+        <Button
+            android:id="@+id/btnFilter5"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="5 GHz" />
+    </LinearLayout>
+
+    <Button
+        android:id="@+id/btnSignal"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Signal en direct" />
+
+    <com.boussaci.appwifi.SignalChartView
+        android:id="@+id/signalChart"
+        android:layout_width="match_parent"
+        android:layout_height="120dp"
+        android:layout_marginTop="8dp"
+        android:visibility="gone" />
+
     <com.boussaci.appwifi.Wifi3DView
         android:id="@+id/progressBar"
         android:layout_width="140dp"

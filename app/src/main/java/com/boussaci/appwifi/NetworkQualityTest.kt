@@ -88,7 +88,7 @@ object NetworkQualityTest {
         else -> "Insuffisant, coupures fréquentes probables"
     }
 
-    private fun ping(url: String): Long? = try {
+    fun ping(url: String): Long? = try {
         val conn = URL(url).openConnection() as HttpURLConnection
         conn.connectTimeout = 3_000
         conn.readTimeout = 3_000
