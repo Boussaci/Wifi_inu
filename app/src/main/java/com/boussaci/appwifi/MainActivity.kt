@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.net.wifi.ScanResult
 import android.net.wifi.WifiManager
 import android.os.Build
@@ -30,6 +31,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var wifiManager: WifiManager
     private lateinit var output: TextView
+    private val prefs by lazy { getSharedPreferences("settings", MODE_PRIVATE) }
     private lateinit var progress: View
     private lateinit var statusText: TextView
     private var dots = 0
@@ -70,18 +72,28 @@ class MainActivity : AppCompatActivity() {
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        setTheme(if (prefs.getBoolean("colorful", false)) R.style.Theme_AppWifi_Colorful else R.style.Theme_AppWifi)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
         wifiManager = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
         output = findViewById(R.id.outputText)
         progress = findViewById(R.id.progressBar)
+        val colorful = prefs.getBoolean("colorful", false)
+        (progress as Wifi3DView).setColors(
+            if (colorful) Color.parseColor("#FF4D8D") else Color.parseColor("#F5D76E"),
+            if (colorful) Color.parseColor("#7DF9FF") else Color.parseColor("#D4AF37")
+        )
         statusText = findViewById(R.id.statusText)
 
         findViewById<Button>(R.id.btnNetworks).setOnClickListener { withPermissions { startScan() } }
         findViewById<Button>(R.id.btnSpeed).setOnClickListener { runSpeedTest() }
         findViewById<Button>(R.id.btnDevices).setOnClickListener { withPermissions { showConnectedDevices() } }
         findViewById<Button>(R.id.btnQuality).setOnClickListener { runQualityTest() }
+        findViewById<Button>(R.id.btnTheme).setOnClickListener {
+            prefs.edit().putBoolean("colorful", !prefs.getBoolean("colorful", false)).apply()
+            recreate()
+        }
         findViewById<Button>(R.id.btnNetType).setOnClickListener {
             withPermissions(listOf(Manifest.permission.READ_PHONE_STATE)) { showNetworkType() }
         }

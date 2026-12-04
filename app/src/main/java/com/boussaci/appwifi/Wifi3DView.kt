@@ -29,6 +29,14 @@ class Wifi3DView @JvmOverloads constructor(
         style = Paint.Style.FILL
     }
     private var angle = 0f
+    private var ringColor1 = GOLD_LIGHT
+    private var ringColor2 = GOLD
+
+    fun setColors(first: Int, second: Int) {
+        ringColor1 = first
+        ringColor2 = second
+        invalidate()
+    }
 
     private val animator = ValueAnimator.ofFloat(0f, 360f).apply {
         duration = 2400
@@ -64,7 +72,7 @@ class Wifi3DView @JvmOverloads constructor(
             val spin = Math.toRadians((angle * (1 + ring * 0.5f)).toDouble())
             val cosS = cos(spin)
             val sinS = sin(spin)
-            paint.color = if (ring == 0) GOLD_LIGHT else GOLD
+            paint.color = if (ring == 0) ringColor1 else ringColor2
             paint.alpha = 255 - ring * 60
             paint.strokeWidth = 8f - ring * 2f
 
@@ -89,7 +97,7 @@ class Wifi3DView @JvmOverloads constructor(
             canvas.drawPath(path, paint)
         }
 
-        corePaint.color = GOLD_LIGHT
+        corePaint.color = ringColor1
         canvas.drawCircle(cx, cy, size * 0.08f, corePaint)
     }
 

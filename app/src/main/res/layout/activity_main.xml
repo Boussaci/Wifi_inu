@@ -35,6 +35,12 @@
         android:layout_height="wrap_content"
         android:text="Type de réseau (Wi-Fi 6 / 5G)" />
 
+    <Button
+        android:id="@+id/btnTheme"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Changer de thème (doré / coloré)" />
+
     <com.boussaci.appwifi.Wifi3DView
         android:id="@+id/progressBar"
         android:layout_width="140dp"
@@ -48,7 +54,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center_horizontal"
-        android:textColor="@color/gold_light"
+        android:textColor="?android:attr/textColorPrimary"
         android:textSize="16sp"
         android:visibility="gone" />
 
