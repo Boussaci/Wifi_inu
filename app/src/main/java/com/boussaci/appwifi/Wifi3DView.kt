@@ -53,6 +53,11 @@ class Wifi3DView @JvmOverloads constructor(
         if (visibility == VISIBLE) animator.start() else animator.cancel()
     }
 
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        if (visibility == VISIBLE) animator.start()
+    }
+
     override fun onDetachedFromWindow() {
         animator.cancel()
         super.onDetachedFromWindow()

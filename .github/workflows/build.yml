@@ -30,11 +30,30 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Compiler l'APK de test
-        run: gradle assembleDebug --no-daemon
+      - name: Préparer la clé de signature (si elle existe)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          fi
 
-      - name: Déposer l'APK en téléchargement
+      - name: Tester, compiler et empaqueter
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: gradle testDebugUnitTest assembleDebug assembleRelease --no-daemon
+
+      - name: Déposer l'APK de test
         uses: actions/upload-artifact@v4
         with:
           name: wifi-inu-debug
           path: app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Déposer l'APK de publication
+        uses: actions/upload-artifact@v4
+        with:
+          name: wifi-inu-release
+          path: app/build/outputs/apk/release/app-release.apk

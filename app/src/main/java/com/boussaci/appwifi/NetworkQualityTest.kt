@@ -4,9 +4,17 @@ import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.math.abs
 
+data class QualityResult(
+    val pingMs: Double?,
+    val jitterMs: Double?,
+    val lossPct: Double,
+    val avgMbps: Double?,
+    val report: String
+)
+
 /**
  * Test de qualité réseau pour les jeux, la vidéo et le streaming.
- * - Jeux : latence (ping), gigue (variation du ping) et perte de paquets (échecs).
+ * - Jeux : latence, gigue et perte de paquets.
  * - Vidéo : débit nécessaire pour SD, HD et 4K.
  * - Streaming : stabilité du débit sur plusieurs téléchargements.
  */
@@ -15,38 +23,41 @@ object NetworkQualityTest {
     private const val PING_URL = "https://www.google.com/generate_204"
     private const val PING_SAMPLES = 20
 
-    fun run(onProgress: (String) -> Unit): String {
-        val sb = StringBuilder()
-
-        // 1. Ping, gigue et perte
+    /** Retourne null si le test est arrêté avant la fin. */
+    fun run(shouldStop: () -> Boolean, onProgress: (String) -> Unit): QualityResult? {
         onProgress("Test de latence en cours...")
         val samples = mutableListOf<Long>()
         var failures = 0
         repeat(PING_SAMPLES) {
+            if (shouldStop()) return null
             val ms = ping(PING_URL)
             if (ms == null) failures++ else samples.add(ms)
             Thread.sleep(200)
         }
-        val avgPing = if (samples.isNotEmpty()) samples.average() else Double.NaN
+        if (shouldStop()) return null
+
+        val avgPing = if (samples.isNotEmpty()) samples.average() else null
         val jitter = if (samples.size > 1) {
             samples.zipWithNext { a, b -> abs(b - a).toDouble() }.average()
-        } else Double.NaN
+        } else null
         val lossPct = failures * 100.0 / PING_SAMPLES
 
-        // 2. Débit (vidéo et streaming)
         onProgress("Test de débit en cours...")
         val speeds = mutableListOf<Double>()
         for ((_, url) in SpeedTestServers.servers.take(3)) {
+            if (shouldStop()) return null
             try {
                 speeds.add(downloadMbps(url))
             } catch (_: Exception) {
             }
             onProgress("Test de débit : ${speeds.size}/3")
         }
+        val avgMbps = if (speeds.isNotEmpty()) speeds.average() else null
+        val minMbps = speeds.minOrNull()
 
-        // Jeux
-        sb.append("🎮 JEUX\n")
-        if (samples.isEmpty()) {
+        val sb = StringBuilder()
+        sb.append("JEUX\n")
+        if (avgPing == null || jitter == null) {
             sb.append("Aucune réponse du serveur. Vérifie ta connexion.\n\n")
         } else {
             sb.append(String.format("Ping moyen : %.0f ms\n", avgPing))
@@ -55,18 +66,15 @@ object NetworkQualityTest {
             sb.append("Verdict : ${gamingVerdict(avgPing, jitter, lossPct)}\n\n")
         }
 
-        // Vidéo et streaming
-        sb.append("📺 VIDÉO ET STREAMING\n")
-        if (speeds.isEmpty()) {
+        sb.append("VIDÉO ET STREAMING\n")
+        if (avgMbps == null || minMbps == null) {
             sb.append("Débit impossible à mesurer.\n")
         } else {
-            val avg = speeds.average()
-            val min = speeds.min()
-            sb.append(String.format("Débit moyen : %.1f Mb/s (minimum %.1f Mb/s)\n", avg, min))
-            sb.append("Vidéo : ${videoVerdict(avg)}\n")
-            sb.append("Streaming : ${streamingVerdict(avg, min)}\n")
+            sb.append(String.format("Débit moyen : %.1f Mb/s (minimum %.1f Mb/s)\n", avgMbps, minMbps))
+            sb.append("Vidéo : ${videoVerdict(avgMbps)}\n")
+            sb.append("Streaming : ${streamingVerdict(avgMbps, minMbps)}\n")
         }
-        return sb.toString()
+        return QualityResult(avgPing, jitter, lossPct, avgMbps, sb.toString())
     }
 
     private fun gamingVerdict(ping: Double, jitter: Double, loss: Double): String = when {

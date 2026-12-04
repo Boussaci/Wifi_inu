@@ -90,6 +90,18 @@
         android:layout_marginTop="12dp"
         android:visibility="gone" />
 
+    <Button
+        android:id="@+id/btnHistory"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Historique des tests" />
+
+    <Button
+        android:id="@+id/btnClearHistory"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Effacer l'historique" />
+
     <com.boussaci.appwifi.Wifi3DView
         android:id="@+id/progressBar"
         android:layout_width="140dp"

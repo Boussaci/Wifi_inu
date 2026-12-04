@@ -24,7 +24,7 @@ object DeviceScanner {
 
     private val probePorts = listOf(80, 443, 22, 445, 7000, 8009, 9100, 62078)
 
-    fun scanSubnet(localIp: String, onProgress: (Int) -> Unit): List<FoundDevice> {
+    fun scanSubnet(localIp: String, shouldStop: () -> Boolean, onProgress: (Int) -> Unit): List<FoundDevice> {
         val parts = localIp.split(".")
         if (parts.size != 4) return emptyList()
         val prefix = parts.take(3).joinToString(".")
@@ -37,15 +37,17 @@ object DeviceScanner {
             val ip = "$prefix.$host"
             pool.execute {
                 try {
-                    val ports = openPorts(ip)
-                    val alive = ports.isNotEmpty() || isReachable(ip)
-                    if (alive) {
-                        val name = try {
-                            InetAddress.getByName(ip).canonicalHostName.takeIf { it != ip }
-                        } catch (_: Exception) {
-                            null
+                    if (!shouldStop()) {
+                        val ports = openPorts(ip)
+                        val alive = ports.isNotEmpty() || isReachable(ip)
+                        if (alive) {
+                            val name = try {
+                                InetAddress.getByName(ip).canonicalHostName.takeIf { it != ip }
+                            } catch (_: Exception) {
+                                null
+                            }
+                            found[ip] = FoundDevice(ip, name, ports, arpMac(ip))
                         }
-                        found[ip] = FoundDevice(ip, name, ports, arpMac(ip))
                     }
                 } finally {
                     onProgress(done.incrementAndGet())
